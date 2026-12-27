@@ -35,6 +35,7 @@ export default function UniverseLayout({ children }) {
                     <div className="flex items-center gap-4">
                         <Link
                             href="/"
+                            aria-label="Back to home"
                             className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition"
                         >
                             <ArrowLeft className="w-6 h-6 text-cyan-400" />
@@ -44,14 +45,15 @@ export default function UniverseLayout({ children }) {
                         </h1>
                     </div>
 
-                    <nav className="flex items-center gap-2 p-1.5 rounded-full bg-white/5 border border-white/10">
+                    <nav aria-label="Universe sections" className="flex max-w-full flex-wrap items-center justify-center gap-1 rounded-2xl border border-white/10 bg-white/5 p-1.5 sm:gap-2 sm:rounded-full">
                         {navItems.map((item) => {
                             const isActive = pathname.includes(`/universe/${item.id}`);
                             return (
                                 <Link
                                     key={item.id}
                                     href={`/universe/${item.id}`}
-                                    className={`px-4 py-2 rounded-full text-sm font-medium transition ${isActive
+                                aria-current={isActive ? "page" : undefined}
+                                    className={`inline-flex min-h-11 items-center rounded-full px-2 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-cyan-300 sm:px-4 ${isActive
                                             ? "bg-cyan-500 text-black font-bold"
                                             : "text-white/70 hover:text-white"
                                         }`}

@@ -1,198 +1,87 @@
-"use client";
-
-import React from "react";
-import { notFound } from "next/navigation";
-import { projects } from "../../../lib/allProjectData";
-import { motion } from "framer-motion";
-import {
-    ArrowLeft,
-    Github,
-    ExternalLink,
-    Layers,
-    List,
-} from "lucide-react";
+import { ArrowLeft, ExternalLink, Github } from "lucide-react";
 import Link from "next/link";
-import ProjectGallery from "../../../components/ProjectGallery";
+import { notFound } from "next/navigation";
+import ProjectGallery from "@/components/ProjectGallery";
+import { projects } from "@/lib/allProjectData";
 
-const TECH_LABELS = {
-    frontend: "Frontend",
-    backend: "Backend",
-    orm: "ORM",
-    database: "Database",
-    deployment: "Deployment",
-    services: "Services",
-    payments: "Payments",
-    notifications: "Notifications",
-    packageManager: "Package Manager",
-};
+const actionClass = "inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 px-4 py-2 text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300";
 
-export default function ProjectPage({ params }) {
-    const { slug } = React.use(params);
-    const project = projects.find((p) => p.slug === slug);
+export default async function ProjectPage({ params }) {
+    const { slug } = await params;
+    const project = projects.find((entry) => entry.slug === slug);
 
-    if (!project) return notFound();
+    if (!project) notFound();
 
     return (
-        <div className="min-h-screen bg-[#050505] text-white selection:bg-cyan-500/30">
-            <nav className="fixed top-0 left-0 w-full z-50 px-6 py-4 flex items-center justify-between backdrop-blur-md bg-black/50 border-b border-white/5">
-                <Link
-                    href="/universe/projects"
-                    className="flex items-center gap-2 text-white/70 hover:text-white transition"
-                >
-                    <ArrowLeft size={20} />
-                    Back to Universe
-                </Link>
-
-                <span className="text-sm font-bold tracking-wider text-cyan-500 uppercase">
-                    {project.title}
-                </span>
+        <div className="min-h-screen bg-neutral-950 text-white selection:bg-cyan-500/30">
+            <nav aria-label="Project navigation" className="border-b border-white/10">
+                <div className="mx-auto max-w-7xl px-6 py-3">
+                    <Link href="/universe/projects"
+                        className="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm text-cyan-300 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-300">
+                        <ArrowLeft aria-hidden="true" size={18} /> Back to projects
+                    </Link>
+                </div>
             </nav>
 
-            <main className="pt-24 px-6 pb-20 max-w-7xl mx-auto">
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 mb-20">
-                    <div className="lg:col-span-4 space-y-8">
-                        <motion.div
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                        >
-                            <span className="inline-block px-3 py-1 mb-4 text-xs font-semibold text-cyan-400 bg-cyan-900/30 border border-cyan-800 rounded-full uppercase">
-                                {project.category}
-                            </span>
-
-                            <h1 className="text-4xl md:text-6xl font-extrabold mb-6">
-                                {project.title}
-                            </h1>
-
-                            <p className="text-lg text-white/70">
-                                {project.shortDesc}
-                            </p>
-                        </motion.div>
-
-                        <div className="flex flex-wrap gap-4">
-                            {project.github && project.github !== "#" && (
-                                <a
-                                    href={project.github}
-                                    target="_blank"
-                                    className="px-5 py-3 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 flex items-center gap-2"
-                                >
-                                    <Github size={18} /> View Source
-                                </a>
-                            )}
-
-                            {project.live && project.live !== "#" && (
-                                <a
-                                    href={project.live}
-                                    target="_blank"
-                                    className="px-5 py-3 rounded-full bg-cyan-500 text-black font-bold flex items-center gap-2"
-                                >
-                                    <ExternalLink size={18} /> Live Demo
+            <main className="mx-auto max-w-7xl px-6 py-10 md:py-16">
+                <div className={project.media?.length ? "grid items-start gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : "max-w-3xl"}>
+                    <div className="min-w-0">
+                        <h1 className="text-balance text-4xl font-bold tracking-tight md:text-5xl">{project.title}</h1>
+                        <p className="mt-3 text-sm text-cyan-200">{project.domain}</p>
+                        <p className="mt-5 max-w-prose text-lg leading-relaxed text-white/85">{project.shortDesc}</p>
+                        <div className="mt-6 flex flex-wrap gap-3">
+                            <a href={project.github} target="_blank" rel="noopener noreferrer"
+                                className={`${actionClass} bg-white/5 text-white`}>
+                                <Github aria-hidden="true" size={18} /> View on GitHub
+                            </a>
+                            {project.live && (
+                                <a href={project.live} target="_blank" rel="noopener noreferrer"
+                                    className={`${actionClass} bg-cyan-300 text-neutral-950`}>
+                                    <ExternalLink aria-hidden="true" size={18} /> {project.liveLabel || "Live demo"}
                                 </a>
                             )}
                         </div>
                     </div>
-
-                    <div className="lg:col-span-8">
-                        <ProjectGallery media={project.media || []} />
-                    </div>
+                    {project.media?.length > 0 && <ProjectGallery media={project.media} />}
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                    <div className="lg:col-span-2 space-y-12">
-                        {project.overview && (
-                            <section>
-                                <h2 className="text-2xl font-bold mb-6">Overview</h2>
-                                <p className="text-lg text-white/80 whitespace-pre-line">
-                                    {project.overview}
-                                </p>
-                            </section>
-                        )}
-
-                        {Array.isArray(project.features) && project.features.length > 0 && (
-                            <section>
-                                <h2 className="text-2xl font-bold mb-6 flex items-center gap-2">
-                                    <List size={20} className="text-cyan-400" />
-                                    Features
-                                </h2>
-
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    {project.features.map((f, i) => (
-                                        <div
-                                            key={i}
-                                            className="p-4 rounded-xl bg-white/5 border border-white/10 hover:border-cyan-500/30 transition"
-                                        >
-                                            {f}
-                                        </div>
-                                    ))}
-                                </div>
-                            </section>
-                        )}
-
-                        {Array.isArray(project.apiEndpoints) && project.apiEndpoints.length > 0 && (
-                            <section>
-                                <h2 className="text-2xl font-bold mb-6">API Endpoints</h2>
-
-                                <div className="rounded-xl border border-white/10 overflow-hidden">
-                                    <table className="w-full text-sm">
-                                        <thead className="bg-white/5">
-                                            <tr>
-                                                <th className="p-3 text-left">Method</th>
-                                                <th className="p-3 text-left">Endpoint</th>
-                                                <th className="p-3 text-left">Description</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {project.apiEndpoints.map((ep, i) => (
-                                                <tr key={i} className="border-t border-white/5">
-                                                    <td className="p-3 font-mono text-cyan-400">
-                                                        {ep.method}
-                                                    </td>
-                                                    <td className="p-3 font-mono text-white/80">
-                                                        {ep.endpoint}
-                                                    </td>
-                                                    <td className="p-3 text-white/60">
-                                                        {ep.desc}
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </section>
-                        )}
-                    </div>
-
-                    <div className="space-y-8">
-                        {project.techStack && (
-                            <div className="p-6 rounded-2xl bg-white/5 border border-white/10">
-                                <h3 className="text-xl font-bold mb-6 flex items-center gap-2">
-                                    <Layers size={20} className="text-cyan-400" />
-                                    Tech Stack
-                                </h3>
-
-                                <div className="space-y-6">
-                                    {Object.entries(project.techStack)
-                                        .filter(([_, v]) => Array.isArray(v) && v.length > 0)
-                                        .map(([key, techs]) => (
-                                            <div key={key}>
-                                                <h4 className="text-sm text-white/50 uppercase mb-3">
-                                                    {TECH_LABELS[key] || key}
-                                                </h4>
-                                                <div className="flex flex-wrap gap-2">
-                                                    {techs.map((t) => (
-                                                        <span
-                                                            key={t}
-                                                            className="px-3 py-1.5 text-sm rounded bg-white/10 border border-white/5 hover:border-cyan-500/50 hover:text-cyan-400 transition"
-                                                        >
-                                                            {t}
-                                                        </span>
-                                                    ))}
-                                                </div>
-                                            </div>
-                                        ))}
-                                </div>
-                            </div>
-                        )}
-                    </div>
+                <div className="mt-10 max-w-3xl space-y-8 border-t border-white/15 pt-8">
+                    {(project.overview || project.features?.length > 0) && (
+                        <section aria-labelledby="project-overview">
+                            <h2 id="project-overview" className="text-2xl font-semibold">Overview</h2>
+                            {project.overview && <p className="mt-3 max-w-prose leading-relaxed text-white/80">{project.overview}</p>}
+                            {project.features?.length > 0 && (
+                                <ul className="mt-3 max-w-prose list-disc space-y-2 pl-5 text-white/85">
+                                    {project.features.map((feature) => <li key={feature}>{feature}</li>)}
+                                </ul>
+                            )}
+                        </section>
+                    )}
+                    <section aria-labelledby="project-technologies">
+                        <h2 id="project-technologies" className="text-2xl font-semibold">Technologies</h2>
+                        <ul className="mt-4 flex flex-wrap gap-2">
+                            {project.technologies.map((technology) => (
+                                <li key={technology} className="rounded-md bg-white/10 px-3 py-1.5 text-sm text-white/90">
+                                    {technology}
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                    {project.relatedLinks?.length > 0 && (
+                        <section aria-labelledby="project-links">
+                            <h2 id="project-links" className="text-2xl font-semibold">Related links</h2>
+                            <ul className="mt-2">
+                                {project.relatedLinks.map(({ label, url }) => (
+                                    <li key={url}>
+                                        <a href={url} target="_blank" rel="noopener noreferrer"
+                                            className="inline-flex min-h-11 items-center gap-2 rounded-sm text-cyan-300 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300">
+                                            {label} <ExternalLink aria-hidden="true" size={15} />
+                                        </a>
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                    )}
                 </div>
             </main>
         </div>

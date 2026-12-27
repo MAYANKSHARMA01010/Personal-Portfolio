@@ -56,27 +56,18 @@ CI builds the web app. Preview and production deployment remain with the Vercel 
 | `/universe` | Redirects to `/universe/education`. |
 | `/universe/education` | Three records covering B.Tech in Artificial Intelligence at Newton School of Technology, Rishihood University (2024–2028), and Class XII (2022–2023) and Class X (2020–2021) at BLM Academy, Haldwani. |
 | `/universe/skills` | Grid of 29 entries from `apps/web/src/lib/allSkillData.jsx`, covering web and mobile development, databases, data structures, Python tooling, design, and other tools. Icons use remote image URLs. |
-| `/universe/projects` | Animated cards with All, Web Dev, Mobile Dev, Python, and Figma filters. The grid shows six items initially and loads four more at a time through an intersection observer. The current data export is empty, so this route displays the filters with zero cards. |
+| `/universe/projects` | Eight featured projects and a catalog grouped by domain with technology tags, combinable filters, and a reset state. |
 | `/universe/experience` | One remote Software Developer Intern entry at Plug Seal Innovation Pvt. Ltd. (Apr–Jul 2025). The entry describes React, Node.js, and PostgreSQL work. |
-| `/project/[slug]` | Looks up the slug in the shared project array. The template supports a media gallery, optional source and demo links, an overview, features, categorized technology, and API endpoint descriptions. All slugs currently resolve to a 404 because the array is empty. |
+| `/project/[slug]` | Shows the project’s description, domain, technologies, GitHub reference, and any verified demo, screenshots, or companion links. Unknown slugs return 404. |
 | `/About` | `apps/web/src/pages/About.jsx` renders an empty placeholder. The landing-page button targets lowercase `/about`. |
 
 The four Universe pages share a video backdrop, navigation tabs, and a link back to the landing page. Unknown Universe section keys use the 404 path. The source also contains `footer.jsx` and `UniverseMiniNavbar.jsx`, which have no imports in the current route tree.
 
-## Work preserved in the project catalog
+## Project catalog
 
-`apps/web/src/lib/allProjectData.jsx` is the shared source for project cards and detail pages. It exports an empty array and retains 16 commented records. The following entries have local screenshots under `apps/web/public/`:
+`apps/web/src/lib/allProjectData.jsx` is the shared source for the Projects listing and detail routes. The catalog contains 42 projects and open-source contributions across 12 domains. Entries use a stable slug, title, domain, description, technology tags, and GitHub reference. Add a live URL only when it leads to the correct project and a gallery only when actual project media is available. Related links can point to companion repositories, releases, or individual contributions.
 
-| Project | Slug | Work described in the catalog |
-| --- | --- | --- |
-| Tic-Tac-Toe JS | `tic-tac-toe` | Browser game with light and dark themes and win/draw states. |
-| Calculator JS | `calculator-js` | Browser calculator with light and dark themes. |
-| NexTech Solutions | `nextech-solutions` | Company website with light and dark themes. |
-| GroWay | `groway` | Career guidance web project with goal selection, assessment, pricing, and contact screens. |
-
-The file also contains commented entries for CosmoShop, StellarMap, Portfolio Galaxy, AI TaskFlow, SpaceChat, FigmaFlow, DevOps Monitor, Expense Tracker, Code Judge, Weather AI, Auth System, and Campus Connect. These entries are portfolio content preserved in source. The repository itself contains the portfolio implementation and its assets.
-
-A project record can include a slug, title, category, short description, media, overview, features, technology groups, source and demo links, and endpoint descriptions. The gallery supports images and video, previous/next controls, slide indicators, and automatic progression.
+The first eight entries are featured in editorial order: Grid Accord, ShopSmart, DevDesk, Campus Connect, AquaScope, AutoShorts, SysGuard, and Systolic Array Matrix Multiplication Accelerator. With filters cleared, those eight appear once above the domain groups. Active filters search the entire catalog. Earlier projects with local screenshots keep their existing media and slugs.
 
 ## Contact and external dependencies
 

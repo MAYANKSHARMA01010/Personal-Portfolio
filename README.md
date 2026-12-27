@@ -21,8 +21,8 @@ This project is built using the latest web technologies to ensure superior perfo
 
 ## ✨ Key Features
 
-- **Dynamic Project Pages**: Comprehensive detail pages for each project (e.g., `/project/cosmoshop`) with simplified routing.
-- **Infinite Scroll Projects**: Optimized project grid with lazy loading and memoization for high performance.
+- **Dynamic Project Pages**: Source links, technology tags, and available demos and screenshots for verified work, such as `/project/grid-accord`.
+- **Project Catalog**: Eight featured projects and a domain-grouped catalog with domain and technology filters.
 - **Interactive "Universe"**: A central hub navigating to Education, Skills, Projects, and Experience sections.
 - **Immersive Animations**:
   - Particle effects and floating elements.
