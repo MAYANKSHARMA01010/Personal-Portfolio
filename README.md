@@ -32,77 +32,26 @@ This project is built using the latest web technologies to ensure superior perfo
 - **Contact Form**: Functional contact form powered by Web3Forms with toast notifications.
 - **Responsive & Modern**: Fully responsive glassmorphism design optimized for all devices.
 
-## 📂 Project Structure
+## Project structure
+
+The Next.js site lives in `apps/web`. The workspace also provides dedicated directories for the API, worker, shared packages, localized content, database, design assets, documentation, scripts, and infrastructure. See [agent.md](agent.md) for the full map and the status of each area.
+
+## Local development
+
+Use Node.js 22 or later and the pnpm version pinned in the root `package.json`.
 
 ```bash
-.
-├── public/               # Static assets (images, videos, resume)
-└── src/
-    ├── app/              # App Router directory
-    │   ├── project/      # Dynamic project details ([slug])
-    │   ├── universe/     # Universe section routes
-    │   ├── globals.css   # Global styles
-    │   ├── layout.jsx    # Root layout
-    │   └── page.jsx      # Main entry point
-    ├── components/       # UI Components (Navbar, Footer, etc.)
-    ├── data/             # Data components (SkillsData, ProjectsData)
-    ├── lib/              # Centralized data libraries (allProjectData)
-    ├── pages/            # Pages Router (About page)
-    └── sections/         # Feature sections (Home, Contact, Universe)
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
-## ⚡ Getting Started
+Open [localhost:3000](http://localhost:3000/). Use `pnpm build` and `pnpm start` from the workspace root to run the production build locally.
 
-Follow these steps to set up the project locally.
+To enable contact form submissions, copy `apps/web/.env.example` to `apps/web/.env.local` and set `NEXT_PUBLIC_WEB3FORMS_ACCESS_KEY`. The site can build without it.
 
-### Prerequisites
+## Deployment
 
-- Node.js (v18.17 or later)
-- pnpm (recommended) or npm
-
-### Installation
-
-1.  **Clone the repository**:
-
-    ```bash
-    git clone https://github.com/MAYANKSHARMA01010/portfolio_new.git
-    cd portfolio_new
-    ```
-
-2.  **Install dependencies**:
-
-    ```bash
-    pnpm install
-    # or
-    npm install
-    ```
-
-3.  **Environment Setup**:
-    Create a `.env` file in the root directory and add your Web3Forms key:
-
-    ```env
-    NEXT_PUBLIC_WEB3FORMS_ACCESS_KEY=your_access_key_here
-    ```
-
-4.  **Run the development server**:
-
-    ```bash
-    pnpm run dev
-    # or
-    npm run dev
-    ```
-
-5.  **Open in Browser**:
-    Visit [http://localhost:3000](http://localhost:3000) to view the application.
-
-## 🚀 Deployment
-
-The project is optimized for deployment on [Vercel](https://vercel.com/).
-
-1.  Push your code to a GitHub repository.
-2.  Import the project into Vercel.
-3.  Add the `NEXT_PUBLIC_WEB3FORMS_ACCESS_KEY` environment variable in Vercel settings.
-4.  Deploy!
+For a Vercel deployment, select `apps/web` as the project's Root Directory and use the repository's pnpm workspace. Configure `NEXT_PUBLIC_WEB3FORMS_ACCESS_KEY` in the relevant Vercel environments. The GitHub Actions CI workflow installs the workspace and runs the web build.
 
 ## 📬 Contact
 
