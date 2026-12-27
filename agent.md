@@ -54,14 +54,15 @@ CI builds the web app. Preview and production deployment remain with the Vercel 
 | --- | --- |
 | `/` | The navbar scrolls to Home, Universe, and Contact. The hero includes a looping video, animated particles, typing text, a profile photo, social links, an About button, and résumé download. Universe and Contact load through dynamic imports. |
 | `/universe` | Redirects to `/universe/education`. |
-| `/universe/education` | Three records covering B.Tech in Artificial Intelligence at Newton School of Technology, Rishihood University (2024–2028), and Class XII (2022–2023) and Class X (2020–2021) at BLM Academy, Haldwani. |
-| `/universe/skills` | Grid of 29 entries from `apps/web/src/lib/allSkillData.jsx`, covering web and mobile development, databases, data structures, Python tooling, design, and other tools. Icons use remote image URLs. |
+| `/universe/education` | Three records covering B.Tech in Artificial Intelligence at Newton School of Technology, Rishihood University (2024–2028, CGPA 8.0/10), and Class XII (2022–2023) and Class X (2020–2021) at BLM Academy, Haldwani. |
+| `/universe/skills` | Grid of 38 entries from `apps/web/src/lib/allSkillData.jsx`, covering web and mobile development, databases, data structures, Python tooling, design, and other tools. Icons use remote image URLs. |
 | `/universe/projects` | Eight featured projects and a catalog grouped by domain with technology tags, combinable filters, and a reset state. |
-| `/universe/experience` | One remote Software Developer Intern entry at Plug Seal Innovation Pvt. Ltd. (Apr–Jul 2025). The entry describes React, Node.js, and PostgreSQL work. |
+| `/universe/experience` | Remote freelance development at KraftlyWebStudio (Dec 2025–present), followed by the Software Developer Intern role at Plugseal Innovation Services Pvt. Ltd. (Apr–Jul 2025). |
+| `/universe/achievements` | WorldQuant Challenge Gold, LFX mentorship with Magma Core, coding badges, and open-source contributions. |
 | `/project/[slug]` | Shows the project’s description, domain, technologies, GitHub reference, and any verified demo, screenshots, or companion links. Unknown slugs return 404. |
 | `/About` | `apps/web/src/pages/About.jsx` renders an empty placeholder. The landing-page button targets lowercase `/about`. |
 
-The four Universe pages share a video backdrop, navigation tabs, and a link back to the landing page. Unknown Universe section keys use the 404 path. The source also contains `footer.jsx` and `UniverseMiniNavbar.jsx`, which have no imports in the current route tree.
+The five Universe pages share a video backdrop, navigation tabs, and a link back to the landing page. Unknown Universe section keys use the 404 path. The source also contains `footer.jsx` and `UniverseMiniNavbar.jsx`, which have no imports in the current route tree.
 
 ## Project catalog
 

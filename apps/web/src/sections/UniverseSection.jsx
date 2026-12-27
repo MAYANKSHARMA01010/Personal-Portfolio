@@ -27,6 +27,11 @@ export default function UniverseSection() {
       title: "Experience",
       color: "from-amber-500/30 to-amber-800/10",
     },
+    {
+      id: "achievements",
+      title: "Achievements",
+      color: "from-emerald-500/30 to-emerald-800/10",
+    },
   ];
 
   return (

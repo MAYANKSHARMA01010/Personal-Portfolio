@@ -5,6 +5,7 @@ import { notFound, useParams } from "next/navigation";
 import EducationData from "../../../data/EducationData";
 import SkillsData from "../../../data/SkillsData";
 import ProjectsData from "../../../data/ProjectsData";
+import AchievementsData from "../../../data/AchievementsData";
 import ExperienceData from "../../../data/ExperienceData";
 
 const sections = {
@@ -26,7 +27,12 @@ const sections = {
     experience: {
         title: "Experience",
         component: <ExperienceData />,
-        description: "My professional career and internships.",
+        description: "My freelance work and software engineering experience.",
+    },
+    achievements: {
+        title: "Achievements",
+        component: <AchievementsData />,
+        description: "Recognition, mentorship, coding milestones, and open-source contributions.",
     },
 };
 

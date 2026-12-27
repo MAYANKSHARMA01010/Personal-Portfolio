@@ -10,7 +10,7 @@ export default function EducationData() {
       title: "B.Tech in Artificial Intelligence",
       institution: "Newton School of Technology, Rishihood University",
       duration: "2024 — 2028 (Present)",
-      // grade: "CGPA: 6.6 (1st Year)",
+      grade: "CGPA 8.0/10",
       image: "/rishihood-university.webp",
     },
     {
@@ -61,9 +61,11 @@ export default function EducationData() {
               <span className="bg-white/5 px-3 py-1 rounded-full border border-white/10">
                 {edu.duration}
               </span>
-              {/* <span className="bg-cyan-500/10 px-3 py-1 rounded-full border border-cyan-500/20 text-cyan-300">
-                {edu.grade}
-              </span> */}
+              {edu.grade && (
+                <span className="rounded-full border border-cyan-500/20 bg-cyan-500/10 px-3 py-1 text-cyan-200">
+                  {edu.grade}
+                </span>
+              )}
             </div>
           </div>
         </motion.div>

@@ -31,24 +31,37 @@ export default function ProjectsData() {
 
     return (
         <div className="space-y-12">
-            <section aria-labelledby="featured-projects">
-                <h3 id="featured-projects" className="mb-5 text-2xl font-semibold text-white">Featured projects</h3>
-                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                    {featuredProjects.map((project) => <ProjectCard key={project.slug} project={project} featured />)}
-                </div>
-            </section>
+            <nav aria-label="Project domains" className="flex gap-2 overflow-x-auto p-1 sm:flex-wrap sm:justify-center">
+                {["", ...domains].map((name) => (
+                    <button
+                        key={name}
+                        type="button"
+                        aria-pressed={domain === name}
+                        onClick={() => setDomain(name)}
+                        className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 ${
+                            domain === name
+                                ? "bg-cyan-500 text-black"
+                                : "bg-white/5 text-white/85 hover:bg-white/10 hover:text-white"
+                        }`}
+                    >
+                        {name || "All"}
+                    </button>
+                ))}
+            </nav>
+
+            {!isFiltered && (
+                <section aria-labelledby="featured-projects">
+                    <h3 id="featured-projects" className="mb-5 text-2xl font-semibold text-white">Featured projects</h3>
+                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                        {featuredProjects.map((project) => <ProjectCard key={project.slug} project={project} featured />)}
+                    </div>
+                </section>
+            )}
 
             <section aria-labelledby="browse-projects" className="border-t border-white/15 pt-8">
                 <h3 id="browse-projects" className="mb-5 text-2xl font-semibold text-white">Browse projects</h3>
-                <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-                    <label className="grid min-w-0 gap-2 text-sm font-medium">
-                        Domain
-                        <select value={domain} onChange={(event) => setDomain(event.target.value)} className={filterClass}>
-                            <option value="">All domains</option>
-                            {domains.map((name) => <option key={name}>{name}</option>)}
-                        </select>
-                    </label>
-                    <label className="grid min-w-0 gap-2 text-sm font-medium">
+                <div className="flex flex-wrap items-end gap-4">
+                    <label className="grid w-full max-w-xs gap-2 text-sm font-medium">
                         Technology
                         <select value={technology} onChange={(event) => setTechnology(event.target.value)} className={filterClass}>
                             <option value="">All technologies</option>

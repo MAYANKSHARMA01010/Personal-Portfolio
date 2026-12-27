@@ -6,12 +6,27 @@ import { motion } from "framer-motion";
 export default function ExperienceData() {
   const experiences = [
     {
-      role: "Software Developer Intern",
-      company: "Plug Seal Innovation Pvt. Ltd.",
-      desc: "Worked on building and optimizing full-stack web applications. Contributed to frontend development using React.js and backend services with Node.js and PostgreSQL. Enhanced app performance and improved code quality through refactoring and testing.",
-      date: "Apr 2025 — Jul 2025 (3 Months)",
+      role: "Freelance Developer",
+      company: "KraftlyWebStudio",
+      date: "Dec 2025 – Present",
       location: "Remote",
-    }
+      highlights: [
+        "Built websites and web applications for clients across India, from gathering requirements through testing and deployment.",
+        "Connected content management systems, shipping APIs, and other services to automate client workflows.",
+        "Diagnosed production issues, implemented client feedback, and automated builds, tests, and deployments.",
+      ],
+    },
+    {
+      role: "Software Developer Intern",
+      company: "Plugseal Innovation Services Pvt. Ltd.",
+      date: "Apr – Jul 2025",
+      location: "Remote",
+      highlights: [
+        "Built React features, REST APIs, and database-backed workflows for e-commerce and learning applications.",
+        "Integrated Zoho, Strapi CMS, and Shiprocket into client applications.",
+        "Reproduced API issues in Postman, verified fixes, and supported builds and releases.",
+      ],
+    },
   ];
 
   return (
@@ -19,7 +34,7 @@ export default function ExperienceData() {
       <div className="relative border-l-2 border-white/10 space-y-12">
         {experiences.map((exp, i) => (
           <motion.div
-            key={i}
+            key={exp.company}
             initial={{ opacity: 0, x: -20 }}
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
@@ -35,11 +50,11 @@ export default function ExperienceData() {
                   {exp.company} <span className="text-white/40">•</span>{" "}
                   <span className="text-white/60">{exp.location}</span>
                 </p>
-                <p className="text-sm text-white/40 mt-1">{exp.date}</p>
+                <p className="text-sm text-white/75 mt-1">{exp.date}</p>
               </div>
-              <p className="text-white/70 leading-relaxed bg-white/5 p-4 rounded-xl border border-white/10 mt-2">
-                {exp.desc}
-              </p>
+              <ul className="mt-2 list-disc space-y-2 rounded-xl border border-white/10 bg-white/5 py-4 pl-7 pr-4 leading-relaxed text-white/85">
+                {exp.highlights.map((highlight) => <li key={highlight}>{highlight}</li>)}
+              </ul>
             </div>
           </motion.div>
         ))}
