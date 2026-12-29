@@ -35,7 +35,7 @@ export default function UniverseLayout({ children }) {
                 <header className="flex-none p-6 md:p-8 flex flex-col md:flex-row items-center justify-between gap-6 border-b border-white/10 bg-black/20 backdrop-blur-md">
                     <div className="flex items-center gap-4">
                         <Link
-                            href="/"
+                            href="/home"
                             aria-label="Back to home"
                             className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition"
                         >
@@ -44,6 +44,12 @@ export default function UniverseLayout({ children }) {
                         <h1 className="text-2xl md:text-3xl font-bold">
                             My <span className="text-cyan-400">Universe</span>
                         </h1>
+                        <Link
+                            href="/"
+                            className="ml-1 inline-flex items-center rounded-full border border-cyan-500/40 bg-cyan-500/10 px-3 py-1 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500 hover:text-black"
+                        >
+                            Express ↗
+                        </Link>
                     </div>
 
                     <nav aria-label="Universe sections" className="flex max-w-full flex-wrap items-center justify-center gap-1 rounded-2xl border border-white/10 bg-white/5 p-1.5 sm:gap-2 sm:rounded-full">

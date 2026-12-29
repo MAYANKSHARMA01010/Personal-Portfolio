@@ -2,11 +2,11 @@
 
 import React from "react";
 import { notFound, useParams } from "next/navigation";
-import EducationData from "../../../data/EducationData";
-import SkillsData from "../../../data/SkillsData";
-import ProjectsData from "../../../data/ProjectsData";
-import AchievementsData from "../../../data/AchievementsData";
-import ExperienceData from "../../../data/ExperienceData";
+import EducationData from "@/data/EducationData";
+import SkillsData from "@/data/SkillsData";
+import ProjectsData from "@/data/ProjectsData";
+import AchievementsData from "@/data/AchievementsData";
+import ExperienceData from "@/data/ExperienceData";
 
 const sections = {
     education: {
