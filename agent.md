@@ -1,10 +1,10 @@
 # Personal Portfolio repository guide
 
-This repository is Mayank Sharma's space-themed developer portfolio. It brings together a personal introduction, résumé, education, skills, projects, internship experience, and a contact form. The implementation inventory is based on commit `4aacccb` and updated for the monorepo migration. Portfolio claims are recorded as written in the source. The deployed site, linked projects, and form delivery were outside the scope of this inventory.
+This repository is Mayank Sharma’s developer portfolio. It brings together a personal introduction, résumé, education, skills, projects, internship experience, and a contact form. The implementation inventory is based on commit `4aacccb` and updated for the monorepo migration. Portfolio claims are recorded as written in the source. The deployed site, linked projects, and form delivery were outside the scope of this inventory.
 
 ## Stack and local workflow
 
-- Next.js 16.1.3 and React 19.2.3, written in JavaScript and JSX. Most routes use the App Router. The About file is in the Pages Router directory.
+- Next.js 16.1.3 and React 19.2.3, written in JavaScript and JSX. Routes use the App Router, with a legacy Pages Router redirect for `/About`.
 - Tailwind CSS 4.1.18 through `@tailwindcss/postcss`. Global styles live in `apps/web/src/app/globals.css`. The app layout loads Geist and Geist Mono through `next/font`.
 - Framer Motion handles entrance, scroll, and gallery animations. Lucide React and React Icons supply icons, and React Hot Toast supplies contact-form feedback.
 - `package.json` pins pnpm 11.24.0, and `pnpm-lock.yaml` records dependencies. Use `pnpm install` and `pnpm dev` for local development at `http://localhost:3000`. Use `pnpm build` and then `pnpm start` to run a production build locally. The development and build scripts use Turbopack. The workspace allows the install script for the locked `sharp@0.34.5` image dependency.
@@ -52,7 +52,8 @@ CI builds the web app. Preview and production deployment remain with the Vercel 
 
 | Route | Current implementation |
 | --- | --- |
-| `/` | The navbar scrolls to Home, Universe, and Contact. The hero includes a looping video, animated particles, typing text, a profile photo, social links, an About button, and résumé download. Universe and Contact load through dynamic imports. |
+| `/` | Full-screen interactive Mayank Express 2026 canvas (`apps/web/src/features/home/ExpressPortfolio.jsx`, scenes in `apps/web/src/motion/scenes/mayankExpress/`, styles in `apps/web/src/styles/express.css`). Each car navigates to the matching section route. |
+| `/home` | Classic dark/cyan space-themed landing page inside the `(site)` route group, with floating glassmorphic `Navbar` (including an `Express` link back to `/`), looping video hero, particles, typing roles, `My Universe` folder cards, and contact form (`/home#contact`). |
 | `/universe` | Redirects to `/universe/education`. |
 | `/universe/education` | Three records covering B.Tech in Artificial Intelligence at Newton School of Technology, Rishihood University (2024–2028, CGPA 8.0/10), and Class XII (2022–2023) and Class X (2020–2021) at BLM Academy, Haldwani. |
 | `/universe/skills` | Grid of 38 entries from `apps/web/src/lib/allSkillData.jsx`, covering web and mobile development, databases, data structures, Python tooling, design, and other tools. Icons use remote image URLs. |
@@ -60,9 +61,9 @@ CI builds the web app. Preview and production deployment remain with the Vercel 
 | `/universe/experience` | Remote freelance development at KraftlyWebStudio (Dec 2025–present), followed by the Software Developer Intern role at Plugseal Innovation Services Pvt. Ltd. (Apr–Jul 2025). |
 | `/universe/achievements` | WorldQuant Challenge Gold, LFX mentorship with Magma Core, coding badges, and open-source contributions. |
 | `/project/[slug]` | Shows the project’s description, domain, technologies, GitHub reference, and any verified demo, screenshots, or companion links. Unknown slugs return 404. |
-| `/About` | `apps/web/src/pages/About.jsx` renders an empty placeholder. The landing-page button targets lowercase `/about`. |
+| `/about` | Profile summary, portrait, experience link, and résumé download. The legacy `/About` URL redirects here. |
 
-The five Universe pages share a video backdrop, navigation tabs, and a link back to the landing page. Unknown Universe section keys use the 404 path. The source also contains `footer.jsx` and `UniverseMiniNavbar.jsx`, which have no imports in the current route tree.
+The five Universe pages share the video backdrop, navigation tabs, a back arrow to `/home`, and an `Express ↗` link back to `/`. Unknown Universe section keys use the 404 path.
 
 ## Project catalog
 
