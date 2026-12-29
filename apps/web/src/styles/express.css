@@ -1,0 +1,293 @@
+/* Scoped styles for the full-screen Mayank Express 2026 landing experience (/) */
+
+.express-stage {
+  --express-ink: #141e3b;
+  --express-cobalt: #2950c8;
+  --express-cobalt-deep: #182d74;
+  --express-amber: #f2a93b;
+  --express-teal: #3ab395;
+  --express-cream: #fff7e2;
+
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100svh;
+  overflow: hidden;
+  background: var(--express-cobalt-deep);
+  color: var(--express-ink);
+  font-family: var(--font-display), "Space Grotesk", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  z-index: 10;
+}
+
+#express-scene-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100svh;
+  display: block;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#express-scene-canvas:focus-visible {
+  outline: 4px solid var(--express-amber);
+  outline-offset: -4px;
+}
+
+/* Fleeting subtle whisper hint — sits cleanly above bottom builder plaque */
+.express-whisper {
+  position: fixed;
+  left: 50%;
+  bottom: 72px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 2px solid var(--express-ink);
+  background: rgba(255, 248, 228, 0.92);
+  color: var(--express-ink);
+  font-family: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  box-shadow: 2px 3px 0 var(--express-ink);
+  pointer-events: none;
+  opacity: 0.96;
+  transition: opacity 0.6s ease, transform 0.6s ease;
+  white-space: nowrap;
+  z-index: 15;
+}
+
+.express-whisper.is-hidden {
+  opacity: 0;
+  transform: translateX(-50%) translateY(8px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .express-whisper {
+    transition-duration: 0.01s;
+  }
+}
+
+/* Station / Builder Plaque native dialog */
+.express-dialog {
+  --express-ink: #141e3b;
+  --express-cobalt: #2950c8;
+  --express-amber: #f2a93b;
+  --express-cream: #fff7e2;
+
+  padding: 0;
+  margin: auto;
+  border: 3px solid var(--express-ink);
+  border-radius: 22px;
+  background: #fdf9f0;
+  color: var(--express-ink);
+  box-shadow: 6px 8px 0 var(--express-ink);
+  width: min(92vw, 560px);
+  max-height: 90svh;
+  overflow: auto;
+}
+
+.express-dialog::backdrop {
+  background: rgba(20, 30, 59, 0.52);
+  backdrop-filter: blur(4px);
+}
+
+.express-dialog-card {
+  padding: 20px 22px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.express-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.express-dialog-kicker {
+  margin: 0 0 4px;
+  font-family: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--express-cobalt);
+  letter-spacing: 0.04em;
+}
+
+.express-dialog-head h2 {
+  margin: 0;
+  font-size: 1.55rem;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+
+.express-dialog-close {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2.2px solid var(--express-ink);
+  background: #ffe0a8;
+  color: var(--express-ink);
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.express-dialog-close:focus-visible {
+  outline: 3px solid var(--express-cobalt);
+  outline-offset: 2px;
+}
+
+.express-dialog-desc {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.5;
+  color: #2c3550;
+}
+
+.express-dialog-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.express-dialog-stat {
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1.8px solid var(--express-ink);
+  background: #141e3b;
+  color: #ffe596;
+  font-family: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.express-dialog-highlights {
+  margin: 0;
+  padding-left: 18px;
+  list-style: disc;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: #243052;
+}
+
+.express-dialog-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.express-dialog-tag {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1.5px solid #c5cde2;
+  background: #eaf0ff;
+  color: var(--express-ink);
+  font-family: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.express-station-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.express-station-jump {
+  padding: 7px 6px;
+  border-radius: 10px;
+  border: 1.8px solid #c8cedd;
+  background: #ffffff;
+  color: var(--express-ink);
+  font-family: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.express-station-jump:hover {
+  border-color: var(--express-cobalt);
+  background: #eef3ff;
+}
+
+.express-station-jump.is-current {
+  background: var(--express-ink);
+  border-color: var(--express-ink);
+  color: var(--express-cream);
+}
+
+.express-station-jump:focus-visible {
+  outline: 3px solid var(--express-amber);
+  outline-offset: 2px;
+}
+
+.express-dialog-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.express-dlg-btn {
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 2px solid var(--express-ink);
+  background: #ffffff;
+  color: var(--express-ink);
+  font-family: var(--font-display), "Space Grotesk", sans-serif;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.express-dlg-btn:hover {
+  background: #eef3ff;
+}
+
+.express-dlg-btn.express-dlg-primary {
+  background: var(--express-amber);
+  box-shadow: 2px 2.5px 0 var(--express-ink);
+}
+
+.express-dlg-btn:focus-visible {
+  outline: 3px solid var(--express-cobalt);
+  outline-offset: 2px;
+}
+
+.express-visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+@media (max-width: 540px) {
+  .express-dialog-stats,
+  .express-station-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
