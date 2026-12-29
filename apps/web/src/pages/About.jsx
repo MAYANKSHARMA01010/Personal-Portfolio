@@ -1,11 +1,7 @@
-import React from 'react'
-
-function About() {
-  return (
-    <div>
-      
-    </div>
-  )
+export function getServerSideProps() {
+    return { redirect: { destination: "/about", permanent: true } };
 }
 
-export default About
+export default function LegacyAbout() {
+    return null;
+}
