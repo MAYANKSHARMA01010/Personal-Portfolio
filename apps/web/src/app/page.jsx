@@ -1,21 +1,11 @@
-import Navbar from "../components/Navbar";
-import HomeSection from "../sections/HomeSection";
-import dynamic from "next/dynamic";
+import ExpressPortfolio from "@/features/home/ExpressPortfolio";
 
-const UniverseSection = dynamic(() => import("@/sections/UniverseSection"), {
-  loading: () => <div className="min-h-screen bg-black" />,
-});
-const ContactSection = dynamic(() => import("../sections/ContactSection"), {
-  loading: () => <div className="min-h-[50vh] bg-black" />,
-});
+export const metadata = {
+  title: "MAYANK EXPRESS 2026 | Mayank Sharma",
+  description:
+    "Interactive full-screen express-train portfolio for Mayank Sharma spanning Landing, About, Projects, Experience, Education, Skills, Achievements, and Contact.",
+};
 
-export default function Home() {
-  return (
-    <div>
-      <Navbar />
-      <HomeSection />
-      <UniverseSection />
-      <ContactSection />
-    </div>
-  );
+export default function ExpressHomePage() {
+  return <ExpressPortfolio />;
 }
