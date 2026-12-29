@@ -1,6 +1,6 @@
 # Mayank Sharma - Personal Portfolio
 
-Welcome to my personal portfolio website! This project is a digital showcase of my work, skills, and professional journey as a developer. It features a modern, space-themed design with smooth animations and interactivity to provide an immersive user experience.
+Mayank Sharma’s software engineering portfolio, with an animated landing page, a filterable project catalog, and résumé-backed profile pages.
 
 ## 🚀 Live Demo
 
@@ -24,13 +24,10 @@ This project is built using the latest web technologies to ensure superior perfo
 - **Dynamic Project Pages**: Source links, technology tags, and available demos and screenshots for verified work, such as `/project/grid-accord`.
 - **Project Catalog**: Eight featured projects and a domain-grouped catalog with domain and technology filters.
 - **Interactive "Universe"**: A central hub navigating to Education, Skills, Projects, and Experience sections.
-- **Immersive Animations**:
-  - Particle effects and floating elements.
-  - Smooth typing effects.
-  - Page transitions and scroll animations.
+- **Motion**: A short, once-per-session splash and a selectable featured-project showcase, with reduced-motion support.
 - **Resume Download**: Easily accessible resume download button.
 - **Contact Form**: Functional contact form powered by Web3Forms with toast notifications.
-- **Responsive & Modern**: Fully responsive glassmorphism design optimized for all devices.
+- **Responsive Layout**: Editorial typography, a compact work index, and layouts for desktop and mobile.
 
 ## Project structure
 
