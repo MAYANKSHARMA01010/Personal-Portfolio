@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { motion } from "framer-motion";
 
 export default function Navbar() {
@@ -48,6 +49,14 @@ export default function Navbar() {
               )}
             </motion.li>
           ))}
+          <li>
+            <Link
+              href="/"
+              className="px-2 py-1 text-white/75 hover:text-cyan-300 transition-colors"
+            >
+              Express
+            </Link>
+          </li>
         </ul>
       </div>
 
