@@ -36,11 +36,11 @@
   outline-offset: -4px;
 }
 
-/* Fleeting subtle whisper hint — sits cleanly above bottom builder plaque */
+/* Align the hint beneath the route board within the fitted 1400 × 740 scene. */
 .express-whisper {
   position: fixed;
   left: 50%;
-  bottom: 72px;
+  top: calc((100svh - min(100svh, 52.857vw)) / 2 + min(8.57vw, 16.22svh));
   transform: translateX(-50%);
   margin: 0;
   padding: 6px 14px;
@@ -58,6 +58,16 @@
   transition: opacity 0.6s ease, transform 0.6s ease;
   white-space: nowrap;
   z-index: 15;
+}
+
+@media (max-width: 560px) and (max-aspect-ratio: 5/7) {
+  .express-whisper {
+    top: max(8px, calc((100svh - 52.857vw) / 2 - 94px));
+    width: max-content;
+    max-width: calc(100vw - 32px);
+    white-space: normal;
+    text-align: center;
+  }
 }
 
 .express-whisper.is-hidden {
@@ -202,9 +212,38 @@
 }
 
 .express-station-strip {
+  position: relative;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
+  padding-bottom: 3rem;
+}
+
+.express-car-tooltip {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  min-height: 2.5rem;
+  display: grid;
+  place-items: center;
+  padding: 4px 8px;
+  border: 1px solid var(--express-amber);
+  border-radius: 8px;
+  background: var(--express-ink);
+  color: var(--express-cream);
+  text-align: center;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.express-station-jump:is(:hover, :focus-visible) .express-car-tooltip {
+  visibility: visible;
+  z-index: 1;
+}
+
+.express-station-strip:has(.express-station-jump:focus-visible)
+  .express-station-jump:not(:focus-visible) .express-car-tooltip {
+  visibility: hidden;
 }
 
 .express-station-jump {
@@ -218,9 +257,7 @@
   font-weight: 700;
   cursor: pointer;
   text-align: left;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
 }
 
 .express-station-jump:hover {

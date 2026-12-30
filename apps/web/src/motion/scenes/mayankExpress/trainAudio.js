@@ -2,9 +2,13 @@
  * Cozy Web Audio soundscape for Mayank Express (muted by default;
  * click the live equalizer bars on the right wall to toggle ON/OFF!).
  */
+const CUE_NAMES = ["cat", "guitar", "duck", "train", "robot", "station"];
+
 export class TrainAudio {
     constructor() {
       this.ctx = null;
+      this.samples = new Map();
+      this.sampleBus = null;
       this.enabled = false;
       this.rumbleGain = null;
       this.rumbleSrc = null;
@@ -17,6 +21,9 @@ export class TrainAudio {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return false;
         this.ctx = new AC();
+        this.sampleBus = this.ctx.createGain();
+        this.sampleBus.connect(this.ctx.destination);
+        for (const name of CUE_NAMES) this.loadSample(name);
       }
       if (this.ctx.state === "suspended") {
         this.ctx.resume().catch(() => {});
@@ -31,12 +38,45 @@ export class TrainAudio {
           this.enabled = false;
           return false;
         }
+        this.sampleBus.gain.value = 1;
         this.startRumble();
       } else {
+        if (this.sampleBus) this.sampleBus.gain.value = 0;
+        for (const sample of this.samples.values()) {
+          sample.source?.stop();
+          sample.source = null;
+        }
         this.stopRumble();
         this.setRainLevel(0);
       }
       return this.enabled;
+    }
+
+    async loadSample(name) {
+      try {
+        const response = await fetch(`/audio/express/${name}.wav`);
+        if (!response.ok) return;
+        const buffer = await this.ctx.decodeAudioData(await response.arrayBuffer());
+        this.samples.set(name, { buffer, source: null });
+      } catch {
+        // The procedural cue remains available if a sample cannot load.
+      }
+    }
+
+    playSample(name) {
+      const sample = this.samples.get(name);
+      if (!sample) return false;
+      sample.source?.stop();
+      const source = this.ctx.createBufferSource();
+      source.buffer = sample.buffer;
+      source.connect(this.sampleBus);
+      sample.source = source;
+      source.onended = () => {
+        source.disconnect();
+        if (sample.source === source) sample.source = null;
+      };
+      source.start();
+      return true;
     }
 
     startRumble() {
@@ -136,6 +176,7 @@ export class TrainAudio {
 
     playClack() {
       if (!this.enabled || !this.ctx) return;
+      if (this.playSample("train")) return;
       const now = this.ctx.currentTime;
       [0, 0.19].forEach((offset, i) => {
         const osc = this.ctx.createOscillator();
@@ -171,6 +212,7 @@ export class TrainAudio {
 
     playBotBeep() {
       if (!this.enabled || !this.ctx) return;
+      if (this.playSample("robot")) return;
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -191,6 +233,7 @@ export class TrainAudio {
 
     playQuack() {
       if (!this.enabled || !this.ctx) return;
+      if (this.playSample("duck")) return;
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -212,6 +255,7 @@ export class TrainAudio {
 
     playPurr() {
       if (!this.enabled || !this.ctx) return;
+      if (this.playSample("cat")) return;
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const lfo = this.ctx.createOscillator();
@@ -236,6 +280,7 @@ export class TrainAudio {
 
     playGuitarPluck() {
       if (!this.enabled || !this.ctx) return;
+      if (this.playSample("guitar")) return;
       const now = this.ctx.currentTime;
       [329.63, 392.0, 493.88, 659.25].forEach((freq, i) => {
         const osc = this.ctx.createOscillator();
@@ -267,6 +312,7 @@ export class TrainAudio {
 
     playStopChime() {
       if (!this.enabled || !this.ctx) return;
+      if (this.playSample("station")) return;
       const now = this.ctx.currentTime;
       [523.25, 659.25, 783.99].forEach((freq, i) => {
         const osc = this.ctx.createOscillator();

@@ -7,15 +7,13 @@ import {
   InkEngine,
   MayankExpressScene,
   STATIONS,
+  STATION_COUNT_LABEL,
+  LEGACY_STOP_IDS,
   TrainAudio,
 } from "@/motion/scenes/mayankExpress";
 import "@/styles/express.css";
 
-function resolveStationUrl(station) {
-  const path =
-    station && EXPRESS_PORTFOLIO_CONFIG.stationPaths[station.id]
-      ? EXPRESS_PORTFOLIO_CONFIG.stationPaths[station.id]
-      : "/home";
+function resolveStationUrl(station, path = EXPRESS_PORTFOLIO_CONFIG.stationPaths[station?.id] || "/home") {
   const base = (EXPRESS_PORTFOLIO_CONFIG.siteUrl || "").replace(/\/+$/, "");
   return base ? `${base}${path}` : path;
 }
@@ -59,8 +57,8 @@ export default function ExpressPortfolio() {
   }, []);
 
   const navigateToStation = useCallback(
-    (station) => {
-      const target = resolveStationUrl(station);
+    (station, path) => {
+      const target = resolveStationUrl(station, path);
       if (/^https?:\/\//.test(target)) {
         if (EXPRESS_PORTFOLIO_CONFIG.openInNewTab) {
           window.open(target, "_blank", "noopener,noreferrer");
@@ -85,6 +83,8 @@ export default function ExpressPortfolio() {
     if (scene) {
       setDialogClock(scene.getClockText());
       scene.pauseDwell = true;
+      scene.clearHover();
+      scene.render();
     }
     if (dialog && !dialog.open) dialog.showModal();
   }, []);
@@ -109,7 +109,7 @@ export default function ExpressPortfolio() {
     const audio = audioRef.current;
     const scene = sceneRef.current;
     if (!audio || !scene) return;
-    const on = audio.setEnabled(!audio.enabled);
+    const on = audio.setEnabled(!scene.soundActive);
     scene.soundActive = on;
     scene.showToast(on ? "Lo-fi train audio ON" : "Audio muted");
     announce(on ? "Audio enabled" : "Audio muted");
@@ -133,7 +133,7 @@ export default function ExpressPortfolio() {
     if (!scene || !canvas) return;
     scene.render();
     const link = document.createElement("a");
-    link.download = `mayank-express-car-${STATIONS[scene.activeStop].id}.png`;
+    link.download = `mayank-express-car-${STATIONS[scene.activeStop].number}.png`;
     link.href = canvas.toDataURL("image/png");
     link.click();
     audio?.playShutter();
@@ -191,7 +191,9 @@ export default function ExpressPortfolio() {
 
     const scene = new MayankExpressScene(canvas, ink, {
       reduceMotion: reduceMotionQuery.matches,
+      onToast: () => loopStarterRef.current?.(),
       onBounce: () => audio.playClack(),
+      onRingHit: () => audio.tone(910, 630, 0.12, "triangle", 0.04),
       onWave: () => audio.playWave(),
       onBotBeep: () => audio.playBotBeep(),
       onPurr: () => audio.playPurr(),
@@ -205,10 +207,10 @@ export default function ExpressPortfolio() {
       onSnapshot: () => saveSnapshot(),
       onFullscreen: () => toggleFullscreen(),
       onOpenDialog: (idx) => openStationDialog(idx),
-      onOpenSite: (station) => navigateToStation(station),
+      onOpenSite: navigateToStation,
       onStationChange: (idx, st) => {
         audio.playStopChime();
-        announce(`Car ${st.id}: ${st.name}`);
+        announce(`Car ${st.number}: ${st.name}`);
         if (dialogRef.current?.open) {
           setDialogIdx(idx);
           setDialogClock(scene.getClockText());
@@ -216,6 +218,15 @@ export default function ExpressPortfolio() {
       },
     });
     sceneRef.current = scene;
+    scene.soundActive = true;
+
+    const unlockAudio = () => {
+      if (!scene.soundActive || audio.ctx?.state === "running") return;
+      scene.soundActive = audio.setEnabled(true);
+      audio.setRainLevel(scene.rainAmt);
+    };
+    window.addEventListener("pointerup", unlockAudio, true);
+    window.addEventListener("keydown", unlockAudio, true);
 
     // Apply loaded next/font CSS families to Canvas 2D
     const syncFonts = () => {
@@ -245,7 +256,10 @@ export default function ExpressPortfolio() {
     if (initStop !== null) {
       const i = parseInt(initStop, 10);
       if (!Number.isNaN(i)) {
-        scene.activeStop = ((i % STATIONS.length) + STATIONS.length) % STATIONS.length;
+        // Existing stop URLs use zero-based positions from the original eight-car route.
+        const count = LEGACY_STOP_IDS.length;
+        const id = LEGACY_STOP_IDS[((i % count) + count) % count];
+        scene.activeStop = Math.max(0, STATIONS.findIndex((station) => station.id === id));
         scene.targetStop = scene.activeStop;
       }
     }
@@ -262,18 +276,25 @@ export default function ExpressPortfolio() {
     const startPlaying = !reduceMotionQuery.matches;
     isPlayingRef.current = startPlaying;
     scene.isPlaying = startPlaying;
+    if (!startPlaying) scene.syncWeather();
     setPlayLabel(startPlaying ? "Pause animation" : "Play animation");
 
     let isTabVisible = !document.hidden;
     let rafId = null;
     let lastTs = 0;
 
+    const needsFrame = () => isPlayingRef.current || scene.hasActiveReactions();
+
     const tick = (ts) => {
       if (!lastTs) lastTs = ts;
       const dt = Math.min((ts - lastTs) / 1000, 0.05);
       lastTs = ts;
-      if (isPlayingRef.current && isTabVisible) {
-        scene.step(dt);
+      if (isTabVisible && needsFrame()) {
+        if (isPlayingRef.current) scene.step(dt);
+        else {
+          if (scene.ringFeedback || scene.dragRingIdx >= 0) scene.stepRings(dt);
+          scene.stepReactions(dt);
+        }
         scene.render();
         rafId = requestAnimationFrame(tick);
       } else {
@@ -283,7 +304,7 @@ export default function ExpressPortfolio() {
     };
 
     const startLoop = () => {
-      if (rafId == null && isPlayingRef.current && isTabVisible) {
+      if (rafId == null && isTabVisible && needsFrame()) {
         lastTs = 0;
         rafId = requestAnimationFrame(tick);
       }
@@ -295,69 +316,89 @@ export default function ExpressPortfolio() {
     let pointerDownX = 0;
     let pointerDownY = 0;
     let didDragRing = false;
+    let pointerMoved = false;
+    let activePointerId = null;
 
     const onPointerMove = (ev) => {
-      scene.setPointer(ev.clientX, ev.clientY);
-      canvas.style.cursor =
-        scene.dragRingIdx >= 0
-          ? "grabbing"
-          : scene.hoverZone?.id === "ring"
-            ? "grab"
-            : scene.hoverZone
-              ? "pointer"
-              : "default";
+      if (activePointerId !== null && activePointerId !== ev.pointerId) return;
+      if (activePointerId !== null && Math.hypot(ev.clientX - pointerDownX, ev.clientY - pointerDownY) >= 10) {
+        pointerMoved = true;
+      }
+      scene.setPointer(ev.clientX, ev.clientY, ev.timeStamp, ev.pointerType !== "touch");
       if (!isPlayingRef.current) scene.render();
     };
 
     const onPointerDown = (ev) => {
+      if (ev.button !== 0 || activePointerId !== null) return;
+      activePointerId = ev.pointerId;
       hideWhisper();
+      if (ev.pointerType === "touch") scene.clearHover();
       pointerDownX = ev.clientX;
       pointerDownY = ev.clientY;
-      didDragRing = scene.tryStartDrag(ev.clientX, ev.clientY);
+      pointerMoved = false;
+      didDragRing = scene.tryStartDrag(ev.clientX, ev.clientY, ev.timeStamp, ev.pointerType);
       if (didDragRing) {
         canvas.setPointerCapture(ev.pointerId);
-        canvas.style.cursor = "grabbing";
+        startLoop();
+        if (!isPlayingRef.current) scene.render();
       }
+    };
+
+    const finishRingDrag = (ev, cancelled, tapped = false) => {
+      scene.releaseDrag(ev.timeStamp, { cancelled, tapped });
+      didDragRing = false;
+      scene.clearHover();
+      if (!cancelled && ev.pointerType !== "touch" && canvas.matches(":hover")) onPointerMove(ev);
+      startLoop();
     };
 
     const onPointerUp = (ev) => {
+      if (activePointerId !== ev.pointerId) return;
+      activePointerId = null;
+      const tapped = !pointerMoved && Math.hypot(ev.clientX - pointerDownX, ev.clientY - pointerDownY) < 10;
       if (didDragRing) {
-        scene.releaseDrag();
-        didDragRing = false;
-        canvas.style.cursor = "pointer";
-        if (!isPlayingRef.current) {
-          isPlayingRef.current = true;
-          scene.isPlaying = true;
-          setPlayLabel("Pause animation");
-          startLoop();
-        }
+        finishRingDrag(ev, false, tapped);
         return;
       }
-      if (Math.hypot(ev.clientX - pointerDownX, ev.clientY - pointerDownY) < 10) {
+      if (tapped) {
         const hit = scene.handleClick(ev.clientX, ev.clientY);
-        if (hit && !isPlayingRef.current && hit !== "play_badge") scene.render();
+        if (hit) {
+          if (!isPlayingRef.current && hit !== "play_badge") scene.render();
+          startLoop();
+        }
       }
     };
 
-    const onPointerLeave = () => {
-      scene.hoverZone = null;
-      if (scene.dragRingIdx < 0) canvas.style.cursor = "default";
+    const onPointerCancel = (ev) => {
+      if (activePointerId !== ev.pointerId) return;
+      activePointerId = null;
+      if (didDragRing) finishRingDrag(ev, true);
+    };
+
+    const onPointerLeave = (ev) => {
+      if (didDragRing || (activePointerId !== null && activePointerId !== ev.pointerId)) return;
+      activePointerId = null;
+      scene.clearHover();
+      if (!isPlayingRef.current) scene.render();
     };
 
     const onDoubleClick = (ev) => {
       hideWhisper();
+      const point = scene.screenToLogical(ev.clientX, ev.clientY);
+      if (scene.findRing(point.x, point.y, 24) >= 0) return;
       scene.handleDoubleClick(ev.clientX, ev.clientY);
-      if (!isPlayingRef.current) {
-        isPlayingRef.current = true;
-        scene.isPlaying = true;
-        setPlayLabel("Pause animation");
-        startLoop();
-      }
+      startLoop();
     };
 
     const onKeyDown = (ev) => {
       if (dialogRef.current?.open) return;
-      if (ev.code === "Space") {
+      if (ev.code === "KeyR" && ev.target === canvas && !ev.repeat && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
+        if (scene.nudgeRing()) {
+          hideWhisper();
+          startLoop();
+          announce(scene.reduceMotion ? "Grab ring highlighted" : "Grab ring nudged");
+        }
+      } else if (ev.code === "Space") {
         ev.preventDefault();
         hideWhisper();
         togglePlay();
@@ -372,13 +413,9 @@ export default function ExpressPortfolio() {
       } else if (ev.key === "m" || ev.key === "M") {
         toggleSound();
       } else if (ev.key === "w" || ev.key === "W") {
-        const m = ["auto", "clear", "rain", "snow"];
-        scene.weatherMode = m[(m.indexOf(scene.weatherMode) + 1) % 4];
-        scene.showToast(`Weather: ${scene.weatherMode.toUpperCase()}`);
+        scene.cycleWeather();
       } else if (ev.key === "t" || ev.key === "T") {
-        const m = ["auto", "day", "golden", "night"];
-        scene.todMode = m[(m.indexOf(scene.todMode) + 1) % 4];
-        scene.showToast(`Time: ${scene.todMode.toUpperCase()}`);
+        scene.cycleTimeOfDay();
       }
     };
 
@@ -394,6 +431,7 @@ export default function ExpressPortfolio() {
 
     const onReduceMotionChange = (ev) => {
       scene.reduceMotion = ev.matches;
+      scene.render();
     };
 
     const onDialogClose = () => {
@@ -403,11 +441,14 @@ export default function ExpressPortfolio() {
     canvas.addEventListener("pointermove", onPointerMove);
     canvas.addEventListener("pointerdown", onPointerDown);
     canvas.addEventListener("pointerup", onPointerUp);
+    canvas.addEventListener("pointercancel", onPointerCancel);
+    canvas.addEventListener("lostpointercapture", onPointerCancel);
     canvas.addEventListener("pointerleave", onPointerLeave);
     canvas.addEventListener("dblclick", onDoubleClick);
     window.addEventListener("keydown", onKeyDown);
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("resize", onResize);
+    document.addEventListener("fullscreenchange", onResize);
     reduceMotionQuery.addEventListener("change", onReduceMotionChange);
     dialog?.addEventListener("close", onDialogClose);
 
@@ -417,15 +458,20 @@ export default function ExpressPortfolio() {
     return () => {
       window.clearTimeout(whisperTimer);
       if (rafId != null) cancelAnimationFrame(rafId);
+      window.removeEventListener("pointerup", unlockAudio, true);
+      window.removeEventListener("keydown", unlockAudio, true);
       audio.setEnabled(false);
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointerup", onPointerUp);
+      canvas.removeEventListener("pointercancel", onPointerCancel);
+      canvas.removeEventListener("lostpointercapture", onPointerCancel);
       canvas.removeEventListener("pointerleave", onPointerLeave);
       canvas.removeEventListener("dblclick", onDoubleClick);
       window.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("resize", onResize);
+      document.removeEventListener("fullscreenchange", onResize);
       reduceMotionQuery.removeEventListener("change", onReduceMotionChange);
       dialog?.removeEventListener("close", onDialogClose);
       sceneRef.current = null;
@@ -457,14 +503,15 @@ export default function ExpressPortfolio() {
         id="express-scene-canvas"
         role="img"
         tabIndex={0}
-        aria-label="Full-screen interactive express train portfolio for Mayank Sharma. Every object inside the train is clickable: overhead station dots, destination board, sun or moon, clouds, ceiling sconces, brass grab rings (draggable), luggage rack, origami crane, sleeping cat, chai mug, smartphone, Mayank, SYS robot, books and rubber duck, monstera plant, Git heatmap, terminal screen, clock and speedometer, equalizer bars, camera badge, and builder plaque."
+        aria-keyshortcuts="R"
+        aria-label="Full-screen interactive express train portfolio for Mayank Sharma. Every object inside the train is clickable: overhead station dots, destination board, sun or moon, clouds, ceiling sconces, grab rings (drag, tap, or press R), luggage rack, origami crane, sleeping cat, chai mug, smartphone, Mayank, SYS robot, books and rubber duck, monstera plant, Git heatmap, terminal screen, clock and speedometer, equalizer bars, camera badge, and builder plaque."
       />
 
       <p
         className={`express-whisper${whisperHidden ? " is-hidden" : ""}`}
         aria-hidden="true"
       >
-        20s per section · Click the door button or car sign to visit website
+        Drag a ring · Select a car sign to explore
       </p>
 
       <div className="express-visually-hidden">
@@ -499,7 +546,7 @@ export default function ExpressPortfolio() {
           <div className="express-dialog-head">
             <div>
               <p className="express-dialog-kicker">
-                CAR {activeStation.id} / 08 · {activeRoute} · {dialogClock}
+                CAR {activeStation.number} / {STATION_COUNT_LABEL} · {activeRoute} · {dialogClock}
               </p>
               <h2 id="station-dialog-title">{activeStation.name}</h2>
             </div>
@@ -543,12 +590,16 @@ export default function ExpressPortfolio() {
                 key={st.id}
                 type="button"
                 className={`express-station-jump${i === dialogIdx ? " is-current" : ""}`}
+                aria-describedby={`car-tooltip-${st.id}`}
                 onClick={() => {
                   sceneRef.current?.jumpToStation(i, true);
                   dialogRef.current?.close();
                 }}
               >
-                {st.id} {st.name}
+                {st.number} {st.name}
+                <span id={`car-tooltip-${st.id}`} role="tooltip" className="express-car-tooltip">
+                  {st.tooltip}
+                </span>
               </button>
             ))}
           </div>
@@ -583,6 +634,18 @@ export default function ExpressPortfolio() {
             >
               Next Car →
             </button>
+            {activeStation.secondary && (
+              <button
+                type="button"
+                className="express-dlg-btn"
+                onClick={() => {
+                  dialogRef.current?.close();
+                  navigateToStation(activeStation, activeStation.secondary.path);
+                }}
+              >
+                {activeStation.secondary.label} ↗
+              </button>
+            )}
             <button
               type="button"
               className="express-dlg-btn express-dlg-primary"
@@ -591,7 +654,7 @@ export default function ExpressPortfolio() {
                 navigateToStation(activeStation);
               }}
             >
-              Open {activeStation.name} ↗
+              Open {activeStation.primaryLabel ?? activeStation.name} ↗
             </button>
           </div>
         </div>

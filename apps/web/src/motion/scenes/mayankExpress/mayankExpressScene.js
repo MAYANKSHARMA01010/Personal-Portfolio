@@ -16,7 +16,7 @@
  *   - "entering": New coach left door opens -> Mayank & cat run in -> door
  *                 closes -> backpack/cat settle -> Mayank sits & opens laptop!
  */
-import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations";
+import { EXPRESS_PORTFOLIO_CONFIG, STATIONS, STATION_COUNT_LABEL, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations";
 
 
   const W = 1400;
@@ -38,6 +38,12 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
     { t: 1.00, top: [228, 168, 160], bot: [255, 224, 186], far: [112, 120, 162], hill: [70, 122, 112], wallTint: [250, 214, 182], wallA: 0.14, night: 0.15, warm: 0.45 },
   ];
 
+  const RING_PIVOT_Y = 144;
+  const RING_SWING_LIMIT = 0.62;
+  const RING_GRAVITY = 1450; // Canvas units per second squared.
+  const RING_DAMPING = 2.6;
+  const RING_SETTLE_TIME = 3.2;
+
   const STRAP_SPECS = [
     { x: 224, len: 64, color: "#f2a93b", hi: "#ffe09c", phase: 0.0 },
     { x: 280, len: 68, color: "#3ab395", hi: "#9cf0da", phase: 0.7 },
@@ -49,7 +55,30 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
     { x: 1176, len: 64, color: "#f2a93b", hi: "#ffe09c", phase: 4.7 },
   ];
 
-  const ROUTE_DOTS = STATIONS.map((_, i) => ({ x: 344 + i * 102, y: 92 }));
+  const REACTION_TIMERS = [
+    "waveTimer", "botHappyTimer", "catPurrTimer", "duckQuackTimer",
+    "booksBounceTimer", "plantRustleTimer", "craneSpinTimer", "luggageBumpTimer",
+    "guitarStrumTimer", "gitWaveTimer", "phoneToastTimer",
+  ];
+  const REDUCED_MOTION_FEEDBACK = {
+    mayank: "Mayank says hello",
+    bot: "SYS booped",
+    cat: "The cat is purring",
+    chai: "Fresh masala chai!",
+    duck: "Quack!",
+    books: "OS · DSA · RTL",
+    plant: "Leaves rustled",
+    crane: "Paper crane tapped",
+    luggage_left: "Hardware lab ready!",
+    guitar: "Guitar string plucked",
+    git: "+7 commits pushed!",
+  };
+
+  const TOP_CONTROLS = { width: 460, height: 38, playWidth: 48 };
+  const FULLSCREEN_CONTROL = { x: 1342, y: 662, radius: 16 };
+  const NEXT_CAR_CONTROL = { x: 66, y: 654 };
+
+  const ROUTE_DOTS = STATIONS.map((_, i) => ({ x: 344 + (i * 714) / (STATIONS.length - 1), y: 92 }));
 
   function lerp(a, b, t) { return a + (b - a) * t; }
   function clamp01(v) { return Math.max(0, Math.min(1, v)); }
@@ -95,7 +124,7 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
 
       this.vw = window.innerWidth;
       this.vh = window.innerHeight;
-      this.ox = 0; this.oy = 0; this.fitScale = 1; this.dpr = 1; this.superScale = 2;
+      this.ox = 0; this.oy = 0; this.fitScale = 1; this.floorExtension = 0; this.dpr = 1; this.superScale = 2;
 
       this.isPlaying = true;
       this.pauseDwell = false; // set true while dialog is open
@@ -137,8 +166,12 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
 
       this.mouseX = 0; this.mouseY = 0; this.smoothMX = 0; this.smoothMY = 0;
       this.hoverLX = 700; this.hoverLY = 370;
+      this.hoverPointer = null;
       this.hoverZone = null;
-      this.dragRingIdx = -1; this.dragLastAngle = 0;
+      this.dragRingIdx = -1;
+      this.ringGrabOffset = 0;
+      this.ringSampleTime = 0;
+      this.ringFeedback = null;
 
       this.bounceY = 0;
       this.blinkTimer = 3.0; this.blinkAmount = 0;
@@ -195,8 +228,10 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
       this.fitScale = Math.min(this.vw / W, this.vh / H);
       this.ox = (this.vw - W * this.fitScale) * 0.5;
       this.oy = (this.vh - H * this.fitScale) * 0.5;
+      this.floorExtension = this.vw > 560 ? Math.min(42, this.oy / this.fitScale) : 0;
       this.superScale = Math.min(3, Math.max(2, this.fitScale * this.dpr));
       this.rebuildCaches();
+      if (this.hoverPointer) this.updateHoverPosition();
     }
 
     rebuildCaches() {
@@ -343,13 +378,14 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
     jumpToStation(idx, manual = true, explicitDir = null) {
       const clamped = ((idx % STATIONS.length) + STATIONS.length) % STATIONS.length;
       const dir = explicitDir !== null ? (explicitDir < 0 ? -1 : 1) : (clamped < this.activeStop ? -1 : 1);
-      if (this.reduceMotion) {
+      if (this.reduceMotion || !this.isPlaying) {
         this.activeStop = clamped; this.targetStop = clamped; this.tripDir = dir;
         this.phase = "seated"; this.dwellTimer = 0; this.stopFlash = 1.0;
         this.leftDoorOpen = 0; this.rightDoorOpen = 0;
         this.actorX = 688; this.actorMode = "seated"; this.packProg = 0;
         this.catX = 296; this.catRunning = false;
-        this.showToast(`Stop ${STATIONS[clamped].id}: ${STATIONS[clamped].name}`);
+        if (!this.isPlaying) this.syncWeather();
+        this.showToast(`Stop ${STATIONS[clamped].number}: ${STATIONS[clamped].name}`);
         this.cb.onStationChange?.(clamped, STATIONS[clamped]);
         return;
       }
@@ -369,7 +405,7 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
       this.dwellTimer = 0;
       this.triggerBrake(0.9 * dir);
       const arrow = dir < 0 ? "←" : "→";
-      this.showToast(`${arrow} Car ${STATIONS[clamped].id}: ${STATIONS[clamped].name}`, 1.8);
+      this.showToast(`${arrow} Car ${STATIONS[clamped].number}: ${STATIONS[clamped].name}`, 1.8);
     }
 
     nextStop() { this.jumpToStation(this.activeStop + 1, true, 1); }
@@ -380,74 +416,221 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
       return { x: (clientX - rect.left - this.ox) / this.fitScale, y: (clientY - rect.top - this.oy) / this.fitScale };
     }
 
-    showToast(text, dur = 1.6) { this.statusToast = { text, timer: dur }; }
+    showToast(text, dur = 1.6) {
+      this.statusToast = { text, timer: dur };
+      this.cb.onToast?.();
+    }
 
-    setPointer(clientX, clientY) {
-      const pt = this.screenToLogical(clientX, clientY);
-      this.hoverLX = pt.x; this.hoverLY = pt.y;
+    updateHoverPosition() {
+      const { x, y } = this.screenToLogical(this.hoverPointer.x, this.hoverPointer.y);
+      this.hoverLX = x;
+      this.hoverLY = y;
+    }
+
+    clearHover() {
+      this.hoverPointer = null;
+    }
+
+    refreshHover() {
+      this.hoverZone = this.hoverPointer && this.dragRingIdx < 0 && this.phase !== "panning"
+        ? this.hitTest(this.hoverLX, this.hoverLY)
+        : null;
+      const cursor = this.dragRingIdx >= 0 ? "grabbing"
+        : this.hoverZone?.id === "ring" ? "grab"
+        : this.hoverZone ? "pointer" : "";
+      if (this.canvas.style.cursor !== cursor) this.canvas.style.cursor = cursor;
+    }
+
+    setPointer(clientX, clientY, time = performance.now(), canHover = true) {
+      this.hoverPointer = canHover ? { x: clientX, y: clientY } : null;
+      if (this.hoverPointer) this.updateHoverPosition();
       this.mouseX = Math.max(-1, Math.min(1, (clientX / this.vw) * 2 - 1));
       this.mouseY = Math.max(-1, Math.min(1, (clientY / this.vh) * 2 - 1));
       if (this.dragRingIdx >= 0) {
-        const spec = STRAP_SPECS[this.dragRingIdx];
-        const angle = Math.max(-0.68, Math.min(0.68, -Math.atan2(pt.x - spec.x, Math.max(18, pt.y - 142))));
-        this.straps[this.dragRingIdx].vel = (angle - this.dragLastAngle) * 26;
-        this.straps[this.dragRingIdx].angle = angle;
-        this.dragLastAngle = angle;
-        this.hoverZone = { id: "ring", label: "Flick ring!" };
+        if (!this.reduceMotion && time > this.ringSampleTime) {
+          const index = this.dragRingIdx;
+          const strap = this.straps[index];
+          const pt = this.screenToLogical(clientX, clientY);
+          const target = this.pointerRingAngle(pt, index) + this.ringGrabOffset;
+          const angle = Math.max(-RING_SWING_LIMIT, Math.min(RING_SWING_LIMIT, target));
+          const elapsed = (time - this.ringSampleTime) / 1000;
+          const velocity = (angle - strap.angle) / Math.max(elapsed, 0.008);
+          const blend = 1 - Math.exp(-elapsed / 0.045);
+          strap.vel += (Math.max(-4.5, Math.min(4.5, velocity)) - strap.vel) * blend;
+          strap.angle = angle;
+          this.ringSampleTime = time;
+        }
         return;
       }
-      this.hoverZone = this.phase === "panning" ? null : this.hitTest(pt.x, pt.y);
     }
 
-    releaseDrag() {
-      if (this.dragRingIdx >= 0) {
-        const i = this.dragRingIdx, vel = this.straps[i].vel;
-        if (i > 0) this.straps[i - 1].vel += vel * 0.35;
-        if (i < this.straps.length - 1) this.straps[i + 1].vel += vel * 0.35;
-        this.dragRingIdx = -1;
-      }
+    pointerRingAngle(pt, index) {
+      return -Math.atan2(pt.x - STRAP_SPECS[index].x, Math.max(18, pt.y - RING_PIVOT_Y - this.bounceY));
     }
 
-    tryStartDrag(clientX, clientY) {
-      const pt = this.screenToLogical(clientX, clientY);
-      for (let i = 0; i < STRAP_SPECS.length; i++) {
-        const spec = STRAP_SPECS[i], phys = this.straps[i], rLen = spec.len * 0.56 + 20;
-        if (Math.hypot(pt.x - (spec.x - Math.sin(phys.angle) * rLen), pt.y - (142 + Math.cos(phys.angle) * rLen)) <= 24) {
-          this.dragRingIdx = i; this.dragLastAngle = phys.angle;
-          this.showToast("Flick the ring!", 1.0); return true;
+    findRing(x, y, radius) {
+      let nearest = -1;
+      let distance = radius;
+      STRAP_SPECS.forEach((spec, i) => {
+        const angle = this.reduceMotion ? 0 : this.straps[i].angle;
+        const length = spec.len * 0.56 + 20;
+        const centerX = spec.x - Math.sin(angle) * length;
+        const centerY = RING_PIVOT_Y + this.bounceY + Math.cos(angle) * length;
+        const gap = Math.hypot(x - centerX, y - centerY);
+        if (gap <= distance) {
+          nearest = i;
+          distance = gap;
         }
+      });
+      return nearest;
+    }
+
+    releaseDrag(time, { cancelled = false, tapped = false } = {}) {
+      const index = this.dragRingIdx;
+      if (index < 0) return;
+      this.dragRingIdx = -1;
+      this.hoverZone = null;
+
+      const strap = this.straps[index];
+      const decay = Math.exp(-Math.max(0, time - this.ringSampleTime) / 75);
+      strap.vel *= cancelled || this.reduceMotion ? 0 : decay;
+      if (tapped && !cancelled) this.nudgeRing(index);
+      else this.ringFeedback = { index, remaining: this.reduceMotion ? 0.18 : RING_SETTLE_TIME };
+    }
+
+    nudgeRing(index = 3) {
+      if (this.dragRingIdx >= 0 || this.phase === "panning") return false;
+      if (!this.reduceMotion) this.straps[index].vel = 1.55;
+      this.ringFeedback = { index, remaining: this.reduceMotion ? 0.18 : RING_SETTLE_TIME };
+      return true;
+    }
+
+    tryStartDrag(clientX, clientY, time, pointerType) {
+      if (this.phase === "panning") return false;
+      const pt = this.screenToLogical(clientX, clientY);
+      const radius = pointerType === "touch" ? Math.min(55, Math.max(24, 22 / this.fitScale)) : 24;
+      const index = this.findRing(pt.x, pt.y, radius);
+      if (index < 0) return false;
+
+      const strap = this.straps[index];
+      this.dragRingIdx = index;
+      this.ringFeedback = null;
+      this.hoverZone = null;
+      this.ringGrabOffset = strap.angle - this.pointerRingAngle(pt, index);
+      this.ringSampleTime = time;
+      strap.vel = 0;
+      return true;
+    }
+
+    resolveRingHits() {
+      for (let i = 0; i < STRAP_SPECS.length - 1; i++) {
+        const left = this.straps[i], right = this.straps[i + 1];
+        const leftSpec = STRAP_SPECS[i], rightSpec = STRAP_SPECS[i + 1];
+        if (rightSpec.x - leftSpec.x > 100) continue;
+
+        const leftLength = leftSpec.len * 0.56 + 20;
+        const rightLength = rightSpec.len * 0.56 + 20;
+        const gapX = rightSpec.x - rightLength * Math.sin(right.angle) -
+          (leftSpec.x - leftLength * Math.sin(left.angle));
+        const gapY = rightLength * Math.cos(right.angle) - leftLength * Math.cos(left.angle);
+        const distance = Math.hypot(gapX, gapY);
+        if (distance >= 29 || distance < 0.001) continue;
+
+        const nx = gapX / distance, ny = gapY / distance;
+        const leftJacobian = Math.cos(left.angle) * nx + Math.sin(left.angle) * ny;
+        const rightJacobian = -Math.cos(right.angle) * nx - Math.sin(right.angle) * ny;
+        const leftFree = Number(this.dragRingIdx !== i);
+        const rightFree = Number(this.dragRingIdx !== i + 1);
+        const mass = leftFree * leftJacobian ** 2 + rightFree * rightJacobian ** 2;
+        if (mass < 0.01) continue;
+
+        const speed = leftJacobian * leftLength * left.vel + rightJacobian * rightLength * right.vel;
+        const impulse = Math.max(0, -speed * 1.25) / mass;
+        const correction = (29 - distance) * 0.8 / mass;
+        left.vel += leftFree * leftJacobian * impulse / leftLength;
+        right.vel += rightFree * rightJacobian * impulse / rightLength;
+        left.angle += leftFree * leftJacobian * correction / leftLength;
+        right.angle += rightFree * rightJacobian * correction / rightLength;
+        left.angle = Math.max(-RING_SWING_LIMIT, Math.min(RING_SWING_LIMIT, left.angle));
+        right.angle = Math.max(-RING_SWING_LIMIT, Math.min(RING_SWING_LIMIT, right.angle));
+        if (speed < -25) this.cb.onRingHit?.();
       }
-      return false;
+    }
+
+    stepRings(dt, ambient = false) {
+      if (this.ringFeedback) {
+        this.ringFeedback.remaining -= dt;
+        if (this.ringFeedback.remaining <= 0) this.ringFeedback = null;
+      }
+      if (this.reduceMotion) return;
+
+      this.straps.forEach((strap, i) => {
+        if (i === this.dragRingIdx) return;
+        const trackSway = ambient ? Math.sin(this.t * 1.7 + STRAP_SPECS[i].phase) * 0.2 * this.speedFactor : 0;
+        const length = STRAP_SPECS[i].len * 0.56 + 20;
+        const steps = Math.max(1, Math.ceil(dt * 120));
+        const step = dt / steps;
+        for (let frame = 0; frame < steps; frame++) {
+          const gravity = RING_GRAVITY / length;
+          const acceleration = -gravity * Math.sin(strap.angle) - RING_DAMPING * strap.vel + trackSway;
+          const midAngle = strap.angle + strap.vel * step / 2;
+          const midVelocity = strap.vel + acceleration * step / 2;
+          const midAcceleration = -gravity * Math.sin(midAngle) - RING_DAMPING * midVelocity + trackSway;
+          const angle = strap.angle + midVelocity * step;
+          strap.vel += midAcceleration * step;
+          strap.angle = Math.max(-RING_SWING_LIMIT, Math.min(RING_SWING_LIMIT, angle));
+          if (angle !== strap.angle && Math.sign(strap.vel) === Math.sign(angle)) strap.vel *= -0.22;
+        }
+      });
+      this.resolveRingHits();
+    }
+
+    getTopControls() {
+      const { width, height } = TOP_CONTROLS;
+      const narrow = this.vw <= 560 && this.oy >= 90;
+      const scale = narrow ? Math.min(340, this.vw - 32) / (width * this.fitScale) : 0.8;
+      return {
+        ...TOP_CONTROLS,
+        scale,
+        x: (W - width * scale) / 2,
+        y: narrow ? -height * scale - 20 / this.fitScale : Math.max(-11, (12 - this.oy) / this.fitScale),
+      };
     }
 
     hitTest(lx, ly) {
       for (let i = 0; i < ROUTE_DOTS.length; i++) {
-        if (Math.hypot(lx - ROUTE_DOTS[i].x, ly - ROUTE_DOTS[i].y) <= 18) {
-          const dirArrow = i < this.activeStop ? "← " : i > this.activeStop ? "→ " : "";
-          return { id: `dot_${i}`, stopIdx: i, label: `${dirArrow}Car ${STATIONS[i].id}: ${STATIONS[i].name}` };
+        const { x, y } = ROUTE_DOTS[i];
+        if (Math.abs(lx - x) <= 60 && ly >= y - 10 && ly <= y + 22) {
+          const station = STATIONS[i];
+          return { id: `dot_${i}`, stopIdx: i, label: station.tooltip };
         }
       }
-      for (let i = 0; i < STRAP_SPECS.length; i++) {
-        const spec = STRAP_SPECS[i], phys = this.straps[i], rLen = spec.len * 0.56 + 20;
-        if (Math.hypot(lx - (spec.x - Math.sin(phys.angle) * rLen), ly - (142 + Math.cos(phys.angle) * rLen)) <= 22)
-          return { id: "ring", label: "Drag & flick ring" };
+      const ringIndex = this.findRing(lx, ly, 24);
+      if (ringIndex >= 0) return { id: "ring", ringIndex, label: "Drag or tap the ring" };
+      const top = this.getTopControls();
+      const topX = (lx - top.x) / top.scale, topY = (ly - top.y) / top.scale;
+      if (topX >= 0 && topX <= top.width && topY >= 0 && topY <= top.height) {
+        return topX < top.playWidth
+          ? { id: "play_badge", label: this.isPlaying ? "Pause (Space)" : "Play (Space)" }
+          : { id: "plaque", label: "Open car directory" };
       }
-      if (lx >= 564 && lx <= 836 && ly >= 4 && ly <= 34) return { id: "play_badge", label: this.isPlaying ? "Pause (Space)" : "Play (Space)" };
       if (lx >= 274 && lx <= 1018 && ly >= 44 && ly <= 75) return { id: "station_banner", label: "Open station details" };
-      if (lx >= 1020 && lx <= 1126 && ly >= 44 && ly <= 75) return { id: "weather", label: `Weather: ${this.weatherMode}` };
+      if (lx >= 1020 && lx <= 1126 && ly >= 44 && ly <= 75) return { id: "weather", label: `Weather: ${this.getWeatherLabel()}` };
       if (lx >= 1310 && lx <= 1384 && ly >= 18 && ly <= 78) return { id: "boil", label: this.ink.boilEnabled ? "Crisp sharp mode" : "Ink Boil mode" };
-      if (Math.hypot(lx - 58, ly - 644) <= 32) return { id: "next_stop", label: "Run to next car (N)" };
-      if (lx >= 542 && lx <= 858 && ly >= 690 && ly <= 732) return { id: "plaque", label: "All 8 cars & website" };
-      if (Math.hypot(lx - 1356, ly - 710) <= 22) return { id: "fullscreen", label: "Fullscreen (F)" };
+      if (Math.hypot(lx - NEXT_CAR_CONTROL.x, ly - NEXT_CAR_CONTROL.y - this.floorExtension) <= 32) return { id: "next_stop", label: "Run to next car (N)" };
+      if (Math.hypot(lx - FULLSCREEN_CONTROL.x, ly - FULLSCREEN_CONTROL.y - this.floorExtension) <= 22) return { id: "fullscreen", label: document.fullscreenElement ? "Exit fullscreen (F)" : "Fullscreen (F)" };
       if (Math.hypot(lx - 196, ly - 84) <= 28 || Math.hypot(lx - 1204, ly - 84) <= 28) return { id: "lights", label: `Lights: ${this.lightsMode}` };
-      // EXPLICIT SECTION REDIRECT SIGN beside right door!
-      if (lx >= 1264 && lx <= 1358 && ly >= 394 && ly <= 426) return { id: "enter_site", label: `Open ${STATIONS[this.activeStop].name} ↗` };
-      // Section-themed header banner & bench prop open that section on the main website!
-      if ((lx >= 490 && lx <= 910 && ly >= 148 && ly <= 182) || (lx >= 942 && lx <= 1024 && ly >= 446 && ly <= 526)) {
-        return { id: "section_site", label: `Visit ${STATIONS[this.activeStop].name} ↗` };
+      const station = STATIONS[this.activeStop];
+      const primaryLabel = `Open ${station.primaryLabel ?? station.name} ↗`;
+      if (lx >= 1264 && lx <= 1358 && ly >= 394 && ly <= 426) return { id: "enter_site", label: primaryLabel };
+      if (lx >= 490 && lx <= 910 && ly >= 148 && ly <= 182) {
+        return station.secondary
+          ? { id: "secondary_site", label: `${station.secondary.label} ↗` }
+          : { id: "section_site", label: primaryLabel };
       }
-      if (this.sunPos.visible && Math.hypot(lx - this.sunPos.x, ly - this.sunPos.y) <= 34) return { id: "tod", label: `Time: ${this.todMode}` };
-      if (this.moonPos.visible && Math.hypot(lx - this.moonPos.x, ly - this.moonPos.y) <= 34) return { id: "tod", label: `Time: ${this.todMode}` };
+      if (lx >= 942 && lx <= 1024 && ly >= 446 && ly <= 526) return { id: "section_site", label: primaryLabel };
+      if (this.sunPos.visible && Math.hypot(lx - this.sunPos.x, ly - this.sunPos.y - this.bounceY) <= 34) return { id: "tod", label: `Time: ${this.todMode}` };
+      if (this.moonPos.visible && Math.hypot(lx - this.moonPos.x, ly - this.moonPos.y - this.bounceY) <= 34) return { id: "tod", label: `Time: ${this.todMode}` };
       if (lx >= 188 && lx <= 332 && ly >= 142 && ly <= 184) return { id: "luggage_left", label: "Hardware lab box" };
       if (lx >= 1068 && lx <= 1212 && ly >= 142 && ly <= 184) return { id: "guitar", label: "Strum guitar ♪" };
       if (Math.hypot(lx - 454, ly - 194) <= 26) return { id: "crane", label: "Spin paper crane" };
@@ -476,24 +659,38 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
       const zone = this.hitTest(pt.x, pt.y);
       if (!zone) return null;
       if (zone.id.startsWith("dot_")) { this.jumpToStation(zone.stopIdx, true); return zone.id; }
+      const feedback = REDUCED_MOTION_FEEDBACK[zone.id];
+      if (this.reduceMotion && feedback) {
+        if (zone.id === "cat") this.cb.onPurr?.();
+        if (zone.id === "duck") this.cb.onQuack?.();
+        if (zone.id === "guitar") this.cb.onGuitar?.();
+        if (zone.id === "bot") this.cb.onBotBeep?.();
+        this.showToast(feedback);
+        return zone.id;
+      }
       switch (zone.id) {
         case "enter_site": case "section_site":
           this.showToast(`Opening ${STATIONS[this.activeStop].name} ↗`, 1.4);
           this.cb.onOpenSite?.(STATIONS[this.activeStop]);
           break;
+        case "secondary_site": {
+          const station = STATIONS[this.activeStop];
+          this.cb.onOpenSite?.(station, station.secondary.path);
+          break;
+        }
         case "awards_site":
           this.showToast("Opening Achievements ↗", 1.4);
-          this.cb.onOpenSite?.(STATIONS.find((s) => s.key === "achievements") || STATIONS[6]);
+          this.cb.onOpenSite?.(STATIONS[this.activeStop], EXPRESS_PORTFOLIO_CONFIG.stationPaths["07"]);
           break;
         case "play_badge": this.cb.onTogglePlay?.(); break;
         case "station_banner": case "plaque": this.cb.onOpenDialog?.(this.activeStop); break;
-        case "weather": { const m = ["auto", "clear", "rain", "snow"]; this.weatherMode = m[(m.indexOf(this.weatherMode) + 1) % 4]; this.showToast(`Weather: ${this.weatherMode.toUpperCase()}`); this.cb.onSwitch?.(); break; }
-        case "tod": { const m = ["auto", "day", "golden", "night"]; this.todMode = m[(m.indexOf(this.todMode) + 1) % 4]; this.showToast(`Time: ${this.todMode === "auto" ? "24H AUTO" : this.todMode.toUpperCase()}`); this.cb.onSwitch?.(); break; }
+        case "weather": this.cycleWeather(); break;
+        case "tod": this.cycleTimeOfDay(); break;
         case "speed": { const s = [0.5, 1, 2]; this.speedMult = s[(s.indexOf(this.speedMult) + 1) % 3]; this.showToast(`Speed: ${this.speedMult}×`); this.cb.onSwitch?.(); break; }
         case "lights": { const m = ["auto", "on", "off"]; this.lightsMode = m[(m.indexOf(this.lightsMode) + 1) % 3]; this.showToast(`Cabin lights: ${this.lightsMode.toUpperCase()}`); this.cb.onSwitch?.(); break; }
         case "sound": this.cb.onToggleSound?.(); break;
         case "boil": this.ink.boilEnabled = !this.ink.boilEnabled; this.rebuildCaches(); this.showToast(this.ink.boilEnabled ? "Ink Boil ON" : "Crisp Sharp Mode"); this.cb.onSwitch?.(); break;
-        case "camera": this.shutterFlash = 1.0; this.showToast("Snapshot saved!"); this.cb.onSnapshot?.(); break;
+        case "camera": this.shutterFlash = this.reduceMotion ? 0 : 1; this.showToast("Snapshot saved!"); this.cb.onSnapshot?.(); break;
         case "fullscreen": this.cb.onFullscreen?.(); break;
         case "next_stop": this.nextStop(); break;
         case "mayank": this.triggerWave(); break;
@@ -516,12 +713,16 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
     handleDoubleClick(clientX, clientY) {
       const pt = this.screenToLogical(clientX, clientY);
       if (pt.x >= WIN.x && pt.x <= WIN.x + WIN.w && pt.y >= WIN.y && pt.y <= WIN.y + WIN.h) {
-        this.launchShootingStar(); this.showToast("Make a wish! ✦", 1.3); this.cb.onWave?.();
+        if (!this.reduceMotion) this.launchShootingStar();
+        this.showToast("Make a wish! ✦", 1.3);
+        this.cb.onWave?.();
       }
     }
 
     launchShootingStar() { this.shootingStar = { active: true, x: WIN.x + 220 + Math.random() * 620, y: WIN.y + 18 + Math.random() * 48, vx: -290, vy: 82, life: 1.05, timer: 6 }; }
     spawnSparks(x, y, labels, color, count) {
+      const excess = this.sparks.length + count - 48;
+      if (excess > 0) this.sparks.splice(0, excess);
       for (let i = 0; i < count; i++) {
         const a = -Math.PI * 0.85 + (i / Math.max(1, count - 1)) * Math.PI * 0.7;
         this.sparks.push({ x: x + (Math.random() - 0.5) * 28, y, vx: Math.cos(a) * (46 + Math.random() * 34), vy: Math.sin(a) * (54 + Math.random() * 26) - 18, life: 0.95 + Math.random() * 0.25, maxLife: 1.2, label: labels[i % labels.length], color });
@@ -536,6 +737,37 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
       return ((this.activeStop * 0.125 + (this.dwellTimer / DWELL_SECONDS) * 0.125 + 0.14) % 1);
     }
     getTargetWeather() { return this.weatherMode !== "auto" ? this.weatherMode : (STATIONS[this.activeStop].weather || "clear"); }
+
+    getWeatherLabel() {
+      return this.weatherMode === "auto" ? `auto (${this.getTargetWeather()})` : this.weatherMode;
+    }
+
+    syncWeather() {
+      const weather = this.getTargetWeather();
+      this.rainAmt = weather === "rain" ? 1 : 0;
+      this.snowAmt = weather === "snow" ? 1 : 0;
+      this.cb.onRainLevel?.(this.rainAmt);
+    }
+
+    cycleWeather() {
+      const modes = ["auto", "clear", "rain", "snow"];
+      this.weatherMode = modes[(modes.indexOf(this.weatherMode) + 1) % modes.length];
+      if (!this.isPlaying) this.syncWeather();
+      this.showToast(`Weather: ${this.getWeatherLabel().toUpperCase()}`);
+      this.cb.onSwitch?.();
+    }
+
+    cycleTimeOfDay() {
+      const modes = ["auto", "day", "golden", "night"];
+      this.todMode = modes[(modes.indexOf(this.todMode) + 1) % modes.length];
+      this.showToast(`Time: ${this.todMode === "auto" ? "24H AUTO" : this.todMode.toUpperCase()}`);
+      this.cb.onSwitch?.();
+    }
+
+    stepToast(dt) {
+      this.statusToast.timer = Math.max(0, this.statusToast.timer - dt);
+    }
+
     getClockText() {
       const m = Math.floor(((this.getCyclePhase() * 24 + 6) % 24) * 60);
       return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String((Math.floor(m / 5) * 5) % 60).padStart(2, "0")}`;
@@ -551,6 +783,38 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
     puffSteam() {
       for (let i = 0; i < 6; i++) this.steam.push({ age: i * 0.04, drift: (Math.random() - 0.5) * 22, size: 9 + Math.random() * 7, extra: true });
       if (this.steam.length > 26) this.steam.splice(0, this.steam.length - 26);
+    }
+
+    hasActiveReactions() {
+      return this.dragRingIdx >= 0 || this.ringFeedback || this.statusToast.timer > 0 || this.shutterFlash > 0 ||
+        this.shootingStar.active || this.sparks.length > 0 || this.steam.some((puff) => puff.extra) ||
+        REACTION_TIMERS.some((timer) => this[timer] > 0);
+    }
+
+    stepReactions(dt, ambient = false) {
+      for (const timer of REACTION_TIMERS) this[timer] = Math.max(0, this[timer] - dt);
+      this.shutterFlash = Math.max(0, this.shutterFlash - dt * 3);
+      this.stepToast(dt);
+
+      for (let i = this.steam.length - 1; i >= 0; i--) {
+        const st = this.steam[i];
+        if (!ambient && !st.extra) continue;
+        st.age += dt * 0.4 * (0.7 + 0.3 * this.speedMult);
+        if (st.age >= 1) { if (st.extra) this.steam.splice(i, 1); else { st.age -= 1; st.drift = (Math.random() - 0.5) * 14; } }
+      }
+      if (ambient) this.zzz.forEach((z) => { z.age = (z.age + dt * 0.34) % 1; });
+      for (let i = this.sparks.length - 1; i >= 0; i--) {
+        const sp = this.sparks[i]; sp.life -= dt;
+        if (sp.life <= 0) { this.sparks.splice(i, 1); continue; }
+        sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.vy += 40 * dt;
+      }
+      if (this.shootingStar.active) {
+        this.shootingStar.x += this.shootingStar.vx * dt; this.shootingStar.y += this.shootingStar.vy * dt; this.shootingStar.life -= dt;
+        if (this.shootingStar.life <= 0) this.shootingStar.active = false;
+      } else if (ambient && !this.reduceMotion && sampleSky(this.getCyclePhase()).night > 0.55) {
+        this.shootingStar.timer -= dt;
+        if (this.shootingStar.timer <= 0) { this.launchShootingStar(); this.shootingStar.timer = 5.5 + Math.random() * 5; }
+      }
     }
 
     step(dt) {
@@ -578,16 +842,11 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
       const clackIdx = Math.floor(this.t / 3.2), cp = (this.t % 3.2) / 3.2;
       if (clackIdx !== this.lastClackIdx && this.speedFactor > 0.5) {
         this.lastClackIdx = clackIdx; this.cb.onBounce?.();
-        for (let i = 0; i < this.straps.length; i++) if (i !== this.dragRingIdx) this.straps[i].vel += Math.sin(this.t * 1.5 + i * 0.8) * 0.24;
+        for (let i = 0; i < this.straps.length; i++) if (!this.reduceMotion && i !== this.dragRingIdx) this.straps[i].vel += Math.sin(this.t * 1.5 + i * 0.8) * 0.24;
       }
       this.bounceY = (Math.sin(this.t * 2.1) * 0.6 - (Math.exp(-Math.pow((cp - 0.04) * 24, 2)) * 1.3 + Math.exp(-Math.pow((cp - 0.11) * 24, 2)) * 0.85)) * this.speedFactor;
 
-      for (let i = 0; i < this.straps.length; i++) {
-        if (i === this.dragRingIdx) continue;
-        const s = this.straps[i];
-        s.vel += (-(16.5 + i) * s.angle - 3.2 * s.vel + Math.sin(this.t * 1.7 + STRAP_SPECS[i].phase) * 0.2 * this.speedFactor) * cdt;
-        s.angle = Math.max(-0.62, Math.min(0.62, s.angle + s.vel * cdt));
-      }
+      this.stepRings(cdt, true);
 
       this.farTrain.x -= 130 * this.speedMult * cdt;
       if (this.farTrain.x < -540) this.farTrain.x = WIN.w + 460 + Math.random() * 480;
@@ -605,31 +864,7 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
       if (this.botBlinkTimer <= 0) { this.botBlinkTimer = 2.2 + Math.random() * 2.8; this.botBlink = 1; } else this.botBlink = Math.max(0, this.botBlink - cdt * 6.5);
       this.phonePingTimer -= cdt; if (this.phonePingTimer < -1.0) this.phonePingTimer = 6 + Math.random() * 4;
 
-      this.waveTimer = Math.max(0, this.waveTimer - cdt); this.botHappyTimer = Math.max(0, this.botHappyTimer - cdt);
-      this.catPurrTimer = Math.max(0, this.catPurrTimer - cdt); this.duckQuackTimer = Math.max(0, this.duckQuackTimer - cdt);
-      this.booksBounceTimer = Math.max(0, this.booksBounceTimer - cdt); this.plantRustleTimer = Math.max(0, this.plantRustleTimer - cdt);
-      this.craneSpinTimer = Math.max(0, this.craneSpinTimer - cdt); this.luggageBumpTimer = Math.max(0, this.luggageBumpTimer - cdt);
-      this.guitarStrumTimer = Math.max(0, this.guitarStrumTimer - cdt); this.gitWaveTimer = Math.max(0, this.gitWaveTimer - cdt);
-      this.phoneToastTimer = Math.max(0, this.phoneToastTimer - cdt); this.shutterFlash = Math.max(0, this.shutterFlash - cdt * 3.0);
-      this.statusToast.timer = Math.max(0, this.statusToast.timer - cdt);
-
-      for (let i = this.steam.length - 1; i >= 0; i--) {
-        const st = this.steam[i]; st.age += cdt * 0.4 * (0.7 + 0.3 * this.speedMult);
-        if (st.age >= 1) { if (st.extra) this.steam.splice(i, 1); else { st.age -= 1; st.drift = (Math.random() - 0.5) * 14; } }
-      }
-      this.zzz.forEach((z) => { z.age = (z.age + cdt * 0.34) % 1; });
-      for (let i = this.sparks.length - 1; i >= 0; i--) {
-        const sp = this.sparks[i]; sp.life -= cdt;
-        if (sp.life <= 0) { this.sparks.splice(i, 1); continue; }
-        sp.x += sp.vx * cdt; sp.y += sp.vy * cdt; sp.vy += 40 * cdt;
-      }
-      if (this.shootingStar.active) {
-        this.shootingStar.x += this.shootingStar.vx * cdt; this.shootingStar.y += this.shootingStar.vy * cdt; this.shootingStar.life -= cdt;
-        if (this.shootingStar.life <= 0) this.shootingStar.active = false;
-      } else if (sampleSky(this.getCyclePhase()).night > 0.55) {
-        this.shootingStar.timer -= cdt;
-        if (this.shootingStar.timer <= 0) { this.launchShootingStar(); this.shootingStar.timer = 5.5 + Math.random() * 5; }
-      }
+      this.stepReactions(cdt, true);
       this.ink.setBoil(Math.floor(this.t * 4.5), this.ink.boilEnabled);
     }
 
@@ -774,9 +1009,27 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
       }
     }
 
+    updateCelestialPositions(phase) {
+      const { x, y, w } = WIN;
+      const sun = phase / 0.62;
+      const moon = (phase - 0.58) / 0.42;
+      this.sunPos = {
+        x: x + 90 + sun * (w - 180) - this.smoothMX * 10,
+        y: y + 158 - Math.sin(clamp01(sun) * Math.PI) * 120,
+        visible: sun >= -0.05 && sun <= 1.05,
+      };
+      this.moonPos = {
+        x: x + 120 + moon * (w - 240) - this.smoothMX * 8,
+        y: y + 132 - Math.sin(moon * Math.PI) * 90,
+        visible: moon >= 0 && moon <= 1,
+      };
+    }
+
     render() {
       const ctx = this.ctx;
       const phase = this.getCyclePhase();
+      this.updateCelestialPositions(phase);
+      this.refreshHover();
       const sky = sampleSky(phase);
       const lightsOn = this.lightsMode === "on" ? true : this.lightsMode === "off" ? false : (sky.warm > 0.25 || sky.night > 0.2);
 
@@ -793,7 +1046,7 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
 
       // Inner cabin clip (gangway pan glides cleanly inside this exact bezel!)
       ctx.save();
-      this.roundRect(ctx, INNER.x, INNER.y, INNER.w, INNER.h, INNER.r);
+      this.roundRect(ctx, INNER.x, INNER.y, INNER.w, INNER.h + this.floorExtension, INNER.r);
       ctx.clip();
 
       if (this.phase === "panning") {
@@ -831,12 +1084,12 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
       const grain = this.ink.getGrainPattern(ctx);
       if (grain) {
         ctx.save(); ctx.globalAlpha = 0.25; ctx.fillStyle = grain;
-        ctx.fillRect(INNER.x - 10, INNER.y - 16, INNER.w + 20, INNER.h + 32); ctx.restore();
+        ctx.fillRect(INNER.x - 10, INNER.y - 16, INNER.w + 20, INNER.h + 32 + this.floorExtension); ctx.restore();
       }
       ctx.restore();
 
       // Razor-sharp inner anodized gasket rim
-      this.roundRect(ctx, INNER.x, INNER.y, INNER.w, INNER.h, INNER.r);
+      this.roundRect(ctx, INNER.x, INNER.y, INNER.w, INNER.h + this.floorExtension, INNER.r);
       ctx.strokeStyle = "#0e1730"; ctx.lineWidth = 3.2; ctx.stroke();
 
       [[FRAME.x + 12, FRAME.y + 12], [FRAME.x + FRAME.w - 12, FRAME.y + 12], [FRAME.x + 12, FRAME.y + FRAME.h - 12]].forEach(([rx, ry]) => {
@@ -848,8 +1101,7 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
         ctx.beginPath(); ctx.moveTo(rx - 2.4, ry - 1); ctx.lineTo(rx + 2.4, ry + 1); ctx.stroke();
       });
 
-      this.drawTopBadge(ctx);
-      this.drawBuilderPlaque(ctx);
+      this.drawTopControls(ctx);
       this.drawCornerBadges(ctx);
       this.drawFullscreenRivet(ctx);
       this.drawHoverAndToasts(ctx);
@@ -909,7 +1161,7 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
       ctx.strokeStyle = "#f2a93b"; ctx.lineWidth = 1.8; ctx.stroke();
       ctx.fillStyle = "#f2a93b"; ctx.font = `700 17px ${this.fonts.mono}`;
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(`CAR ${STATIONS[leftIdx].id} ${dir < 0 ? "←" : "→"} CAR ${STATIONS[rightIdx].id}`, mid, 356);
+      ctx.fillText(`CAR ${STATIONS[leftIdx].number} ${dir < 0 ? "←" : "→"} CAR ${STATIONS[rightIdx].number}`, mid, 356);
       ctx.fillStyle = "#e8eefc"; ctx.font = `600 11.5px ${this.fonts.mono}`;
       ctx.fillText(STATIONS[dir < 0 ? leftIdx : rightIdx].name, mid, 381);
       ctx.restore();
@@ -931,7 +1183,7 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
       this.drawCarHeaderBanner(ctx, stopIdx, sky);
 
       // Floor from RAM cache + dynamic lighting + woven runner rug
-      ctx.drawImage(this.floorCache, 0, 586, W, 126);
+      ctx.drawImage(this.floorCache, 0, 586, W, 126 + this.floorExtension);
       this.drawFloorLighting(ctx, sky);
 
       // Bench from per-coach RAM cache! (Distinct upholstery per box!)
@@ -990,7 +1242,7 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
       const vig = ctx.createRadialGradient(700, 355, 340, 700, 355, 760);
       vig.addColorStop(0, "rgba(10,16,34,0)");
       vig.addColorStop(1, `rgba(10,16,34,${(0.14 + sky.night * 0.14).toFixed(2)})`);
-      ctx.fillStyle = vig; ctx.fillRect(INNER.x - 10, INNER.y - 16, INNER.w + 20, INNER.h + 32);
+      ctx.fillStyle = vig; ctx.fillRect(INNER.x - 10, INNER.y - 16, INNER.w + 20, INNER.h + 32 + this.floorExtension);
     }
 
     drawSlidingDoor(ctx, dx, dy, dw, dh, openAmt, st, phase, sky, side) {
@@ -1035,7 +1287,7 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
       ctx.fillStyle = "#192d6e"; ctx.strokeStyle = "#0e1730"; ctx.lineWidth = 2.2;
       ctx.beginPath(); ctx.roundRect(wx - 5.5, wy - 5.5, ww + 11, wh + 11, 16); ctx.fill(); ctx.stroke();
       ctx.save(); ctx.beginPath(); ctx.roundRect(wx, wy, ww, wh, 11); ctx.clip();
-      this.drawSkyAndCelestial(ctx, wx, wy, ww, wh, phase, sky, false);
+      this.drawSkyAndCelestial(ctx, wx, wy, ww, wh, sky, false);
       ctx.fillStyle = rgbStr(sky.hill);
       ctx.beginPath(); ctx.moveTo(wx - 6, wy + wh + 6);
       const hs = this.scrollDist * 0.72 + (side === "left" ? 0 : 140);
@@ -1094,7 +1346,7 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
         ctx.strokeStyle = "#141e3b"; ctx.lineWidth = 1.9;
         ctx.beginPath(); ctx.roundRect(1266, 398, 92, 24, 999); ctx.fill(); ctx.stroke();
         ctx.restore();
-        const darkText = this.hoverZone?.id === "enter_site" || ["landing", "education", "skills", "achievements", "contact"].includes(curSt.key);
+        const darkText = this.hoverZone?.id === "enter_site" || ["landing", "education", "contact"].includes(curSt.key);
         ctx.fillStyle = darkText ? "#141e3b" : "#fffaf0";
         ctx.font = `700 ${curSt.cta.length > 11 ? 7.6 : 8.2}px ${this.fonts.mono}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillText(curSt.cta, 1312, 410.5);
@@ -1402,7 +1654,7 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
       ctx.beginPath(); ctx.roundRect(bx + 12, by + 8, bw - 24, 22, 6); ctx.fill();
       ctx.fillStyle = "#141e3b"; ctx.font = `700 11.5px ${this.fonts.mono}`; ctx.textAlign = "left"; ctx.textBaseline = "middle";
       const rem = this.phase === "seated" ? ` · ${Math.ceil(Math.max(0, DWELL_SECONDS - this.dwellTimer))}s` : " · MOVING";
-      ctx.fillText(`CAR ${st.id} / 08  —  ${st.name}${rem}  ▾`, bx + 22, by + 19.5);
+      ctx.fillText(`CAR ${st.number} / ${STATION_COUNT_LABEL}  —  ${st.name}${rem}  ▾`, bx + 22, by + 19.5);
       // Key metric / subtitle neatly filling the center of the overhead board!
       ctx.fillStyle = "#485880"; ctx.font = `700 9.5px ${this.fonts.mono}`; ctx.textAlign = "right";
       ctx.fillText(st.boardMeta, 1008, by + 19.5);
@@ -1422,29 +1674,30 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
       const lx0 = ROUTE_DOTS[0].x, lx1 = ROUTE_DOTS[ROUTE_DOTS.length - 1].x, ly = ROUTE_DOTS[0].y;
       ctx.strokeStyle = "rgba(255,247,226,0.24)"; ctx.lineWidth = 3.5; ctx.lineCap = "round";
       ctx.beginPath(); ctx.moveTo(lx0, ly); ctx.lineTo(lx1, ly); ctx.stroke();
-      const pxEnd = lerp(lx0, lx1, stopIdx / 7);
+      const pxEnd = lerp(lx0, lx1, stopIdx / (STATIONS.length - 1));
       ctx.save(); ctx.shadowColor = st.accent; ctx.shadowBlur = 8; ctx.strokeStyle = st.accent; ctx.lineWidth = 3.8;
       ctx.beginPath(); ctx.moveTo(lx0, ly); ctx.lineTo(pxEnd, ly); ctx.stroke(); ctx.restore();
 
       ROUTE_DOTS.forEach((d, i) => {
         const active = i === stopIdx, past = i < stopIdx;
+        const hovered = this.hoverZone?.stopIdx === i;
         if (active) {
           const halo = 13 + this.stopFlash * 6 + Math.sin(this.t * 3.5) * 1.5;
           const rg = ctx.createRadialGradient(d.x, d.y, 2, d.x, d.y, halo);
           rg.addColorStop(0, st.accent); rg.addColorStop(1, "rgba(242,169,59,0)");
           ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(d.x, d.y, halo, 0, Math.PI * 2); ctx.fill();
         }
-        ctx.fillStyle = active ? st.accent : past ? "#eef3ff" : "#51608a";
+        ctx.fillStyle = active ? st.accent : hovered || past ? "#eef3ff" : "#51608a";
         ctx.strokeStyle = "#0e1730"; ctx.lineWidth = 1.6;
         ctx.beginPath(); ctx.arc(d.x, d.y, active ? 6.2 : 4.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = active ? "#fff6dc" : "rgba(232,238,252,0.72)"; ctx.font = `700 8px ${this.fonts.mono}`;
-        ctx.textAlign = "center"; ctx.fillText(`${STATIONS[i].id} ${STATIONS[i].short}`, d.x, d.y + 13.5);
+        ctx.fillStyle = active || hovered ? "#fff6dc" : "rgba(232,238,252,0.72)"; ctx.font = `700 8px ${this.fonts.mono}`;
+        ctx.textAlign = "center"; ctx.fillText(`${STATIONS[i].number} ${STATIONS[i].name}`, d.x, d.y + 13.5);
       });
       ctx.restore();
     }
 
     drawInteriorAmbientTint(ctx, sky) {
-      if (sky.wallA > 0.01) { ctx.save(); ctx.fillStyle = rgbStr(sky.wallTint, sky.wallA); ctx.fillRect(INNER.x - 10, INNER.y - 16, INNER.w + 20, INNER.h + 32); ctx.restore(); }
+      if (sky.wallA > 0.01) { ctx.save(); ctx.fillStyle = rgbStr(sky.wallTint, sky.wallA); ctx.fillRect(INNER.x - 10, INNER.y - 16, INNER.w + 20, INNER.h + 32 + this.floorExtension); ctx.restore(); }
       if (sky.night < 0.55) {
         const a = (1 - sky.night) * (sky.warm > 0.4 ? 0.13 : 0.08), sx = INNER.x - 240 + ((this.t * 44) % (INNER.w + 560));
         ctx.save(); const beam = ctx.createLinearGradient(sx, INNER.y, sx - 120, INNER.y + INNER.h);
@@ -1481,7 +1734,7 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
       ctx.restore();
     }
 
-    drawSkyAndCelestial(ctx, x, y, w, h, phase, sky, fullDetail) {
+    drawSkyAndCelestial(ctx, x, y, w, h, sky, fullDetail) {
       const sg = ctx.createLinearGradient(0, y, 0, y + h);
       sg.addColorStop(0, rgbStr(sky.top)); sg.addColorStop(0.76, rgbStr(sky.bot));
       sg.addColorStop(1, rgbStr(lerpRGB(sky.bot, [255, 255, 255], sky.night > 0.5 ? 0.05 : 0.35)));
@@ -1507,24 +1760,20 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
         ctx.strokeStyle = tg; ctx.lineWidth = 2.8; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x + 92, s.y - 26); ctx.stroke();
       }
       if (fullDetail) {
-        const sunNorm = phase / 0.62;
-        if (sunNorm >= -0.05 && sunNorm <= 1.05) {
-          const sunX = x + 90 + sunNorm * (w - 180) + this.smoothMX * -10, sunY = y + 158 - Math.sin(Math.max(0, Math.min(1, sunNorm)) * Math.PI) * 120;
-          this.sunPos = { x: sunX, y: sunY, visible: true };
+        if (this.sunPos.visible) {
+          const { x: sunX, y: sunY } = this.sunPos;
           const glow = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 86);
           glow.addColorStop(0, sky.warm > 0.5 ? "rgba(255,204,118,0.82)" : "rgba(255,248,200,0.8)"); glow.addColorStop(1, "rgba(255,224,150,0)");
           ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(sunX, sunY, 86, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = sky.warm > 0.5 ? "#ffd474" : "#fff6c8"; ctx.beginPath(); ctx.arc(sunX, sunY, 22, 0, Math.PI * 2); ctx.fill();
-        } else this.sunPos.visible = false;
-        const moonNorm = (phase - 0.58) / 0.42;
-        if (moonNorm >= 0 && moonNorm <= 1) {
-          const mx = x + 120 + moonNorm * (w - 240) + this.smoothMX * -8, my = y + 132 - Math.sin(moonNorm * Math.PI) * 90;
-          this.moonPos = { x: mx, y: my, visible: true };
+        }
+        if (this.moonPos.visible) {
+          const { x: mx, y: my } = this.moonPos;
           ctx.save(); ctx.globalAlpha = Math.min(1, sky.night * 1.15);
           ctx.fillStyle = "rgba(255,248,216,0.28)"; ctx.beginPath(); ctx.arc(mx, my, 42, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = "#fff6d4"; ctx.beginPath(); ctx.arc(mx, my, 19, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = rgbStr(sky.top); ctx.beginPath(); ctx.arc(mx + 9, my - 4, 17, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-        } else this.moonPos.visible = false;
+        }
       }
     }
 
@@ -1537,7 +1786,7 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
       ctx.fillStyle = bezelG; ctx.fill(); ctx.strokeStyle = "#0d162e"; ctx.lineWidth = 2.8; ctx.stroke(); ctx.restore();
 
       ctx.save(); this.roundRect(ctx, x, y, w, h, r); ctx.clip();
-      this.drawSkyAndCelestial(ctx, x, y, w, h, phase, sky, true);
+      this.drawSkyAndCelestial(ctx, x, y, w, h, sky, true);
 
       const cloudSpan = w + 320;
       this.clouds.forEach((c) => {
@@ -1672,17 +1921,6 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
           ctx.fillStyle = "#eb644f"; ctx.fillRect(bx - 6, -16, 26, 6);
           ctx.fillStyle = "#fff6ee"; ctx.fillRect(226, -48, 12, 34);
           ctx.save(); ctx.shadowColor = "#f2a93b"; ctx.shadowBlur = 10; ctx.fillStyle = "#ffd674"; ctx.beginPath(); ctx.arc(232, -48, 3.8, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-        } else if (biome === "market") {
-          [24, 102, 184].forEach((mx, mi) => {
-            const mh = 32 + (mi % 2) * 18; ctx.fillStyle = mi === 1 ? "#e65e49" : "#263664"; ctx.fillRect(mx, -mh, 58, mh);
-            ctx.fillStyle = "#ffcf6e"; ctx.fillRect(mx + 10, -mh + 10, 12, 11); ctx.fillRect(mx + 34, -mh + 10, 12, 11);
-          });
-          for (let l = 0; l < 6; l++) {
-            const lx = 20 + l * 46, ly = -58 + Math.sin(l * 1.2 + this.t * 1.4) * 3.5;
-            const lg = ctx.createRadialGradient(lx, ly, 1, lx, ly, 11); lg.addColorStop(0, "#ffe48c"); lg.addColorStop(1, "rgba(255,204,90,0)");
-            ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(lx, ly, 11, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = "#ffb942"; ctx.beginPath(); ctx.arc(lx, ly, 3.8, 0, Math.PI * 2); ctx.fill();
-          }
         } else if (biome === "skyline") {
           [{ x: 18, w: 42, h: 72 }, { x: 70, w: 50, h: 102 }, { x: 132, w: 38, h: 64 }, { x: 182, w: 54, h: 86 }].forEach((tw, ti) => {
             ctx.fillStyle = ng ? "#152144" : "#283966"; ctx.fillRect(tw.x, -tw.h, tw.w, tw.h);
@@ -1784,7 +2022,7 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
       const st = STATIONS[stopIdx], key = st.key;
       ctx.save();
       const bx = 486, by = 152, bw = 428, bh = 25;
-      const hover = this.hoverZone?.id === "section_site";
+      const hover = this.hoverZone?.id === (st.secondary ? "secondary_site" : "section_site");
       ctx.fillStyle = "rgba(14,20,38,0.16)";
       ctx.beginPath(); ctx.roundRect(bx + 2, by + 3, bw, bh, 999); ctx.fill();
 
@@ -1794,16 +2032,7 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
         ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 999); ctx.fill(); ctx.stroke();
         ctx.fillStyle = hover ? "#141e3b" : "#ffe7a3";
         ctx.font = `700 10px ${this.fonts.mono}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText("✦  WELCOME  ·  MAYANK SHARMA 2026  ✦", 700, by + 13);
-      } else if (key === "about") {
-        const chips = [{ x: 496, w: 94, c: "#eb644f", t: "DEV" }, { x: 600, w: 98, c: "#2950c8", t: "AI B.TECH" }, { x: 708, w: 100, c: "#3ab395", t: "OPEN SRC" }, { x: 818, w: 86, c: "#f2a93b", t: "RÉSUMÉ" }];
-        chips.forEach((ch) => {
-          ctx.fillStyle = ch.c; ctx.strokeStyle = "#141e3b"; ctx.lineWidth = 1.7;
-          ctx.beginPath(); ctx.roundRect(ch.x, by + 1, ch.w, 23, 6); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = ch.c === "#f2a93b" ? "#141e3b" : "#fffaf0";
-          ctx.font = `700 9px ${this.fonts.mono}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-          ctx.fillText(ch.t, ch.x + ch.w / 2, by + 13);
-        });
+        ctx.fillText(`${st.secondary.label.toUpperCase()} ↗`, 700, by + 13);
       } else if (key === "projects") {
         ctx.fillStyle = "#2b1625"; ctx.strokeStyle = "#e8789a"; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 7); ctx.fill(); ctx.stroke();
@@ -1814,31 +2043,13 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
         ctx.fillStyle = "#142246"; ctx.strokeStyle = "#5b82f6"; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 6); ctx.fill(); ctx.stroke();
         ctx.fillStyle = "#3ab395"; ctx.beginPath(); ctx.arc(bx + 18, by + 12.5, 4, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#e8eefc"; ctx.font = `700 9.4px ${this.fonts.mono}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText("KRAFTLYWEBSTUDIO  ·  PLUGSEAL INNOVATION", 706, by + 13);
+        ctx.fillStyle = hover ? "#ffe596" : "#e8eefc"; ctx.font = `700 9.4px ${this.fonts.mono}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(`${st.secondary.label.toUpperCase()} ↗`, 706, by + 13);
       } else if (key === "education") {
         ctx.fillStyle = "#1e4732"; ctx.strokeStyle = "#b88a54"; ctx.lineWidth = 2.4;
         ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 5); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = "#f2f8ef"; ctx.font = `700 9.5px ${this.fonts.mono}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText("B.TECH AI · RISHIHOOD UNIV · CGPA 8.0/10", 700, by + 13);
-      } else if (key === "skills") {
-        const list = ["TS", "PY", "NEXT", "NODE", "SQL", "AI", "DOCKER"];
-        const cw = 54, gap = 6.5, startX = 700 - (list.length * cw + (list.length - 1) * gap) / 2;
-        list.forEach((lbl, i) => {
-          const lit = Math.floor(this.t * 2.5) % list.length === i;
-          ctx.fillStyle = lit ? "#f2a93b" : "#101b33"; ctx.strokeStyle = lit ? "#141e3b" : "#3ab395"; ctx.lineWidth = 1.6;
-          ctx.beginPath(); ctx.roundRect(startX + i * (cw + gap), by + 1, cw, 23, 5); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = lit ? "#141e3b" : "#7df2d4";
-          ctx.font = `700 8.5px ${this.fonts.mono}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-          ctx.fillText(lbl, startX + i * (cw + gap) + cw / 2, by + 13);
-        });
-      } else if (key === "achievements") {
-        const gg = ctx.createLinearGradient(bx, by, bx + bw, by);
-        gg.addColorStop(0, "#755814"); gg.addColorStop(0.5, "#f0c850"); gg.addColorStop(1, "#755814");
-        ctx.fillStyle = gg; ctx.strokeStyle = "#141e3b"; ctx.lineWidth = 2.1;
-        ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 999); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = "#141e3b"; ctx.font = `700 9.4px ${this.fonts.mono}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText("★  WORLDQUANT GOLD · LFX · LEETCODE 100  ★", 700, by + 13);
+        ctx.fillStyle = hover ? "#ffe596" : "#f2f8ef"; ctx.font = `700 9.5px ${this.fonts.mono}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(`${st.secondary.label.toUpperCase()} ↗`, 700, by + 13);
       } else {
         ctx.fillStyle = "#fffaf0"; ctx.strokeStyle = "#141e3b"; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 6); ctx.fill();
@@ -1869,15 +2080,6 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
         ctx.beginPath(); ctx.roundRect(-28, -28, 56, 34, 6); ctx.fill(); ctx.stroke();
         ctx.fillStyle = "#141e3b"; ctx.font = `700 8px ${this.fonts.mono}`; ctx.textAlign = "center";
         ctx.fillText("ADMIT 1", 0, -14); ctx.fillText("MS · 2026", 0, -3);
-      } else if (key === "about") {
-        ctx.rotate(0.06);
-        ctx.fillStyle = "#fffdf8"; ctx.strokeStyle = "#141e3b"; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.roundRect(-22, -46, 44, 52, 4); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = "#2950c8"; ctx.fillRect(-16, -40, 32, 30);
-        ctx.fillStyle = "#e8ba96"; ctx.beginPath(); ctx.arc(0, -26, 8, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#1a1d30"; ctx.beginPath(); ctx.arc(0, -29, 8.2, Math.PI, 0); ctx.fill();
-        ctx.fillStyle = "#141e3b"; ctx.font = `700 7.5px ${this.fonts.mono}`; ctx.textAlign = "center";
-        ctx.fillText("ME.PNG", 0, -2);
       } else if (key === "projects") {
         ctx.rotate(-0.06);
         ctx.fillStyle = "#1c2238"; ctx.strokeStyle = "#141e3b"; ctx.lineWidth = 2;
@@ -1904,30 +2106,6 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
         ctx.beginPath(); ctx.moveTo(-26, -24); ctx.lineTo(0, -36); ctx.lineTo(26, -24); ctx.lineTo(0, -14); ctx.closePath(); ctx.fill(); ctx.stroke();
         ctx.strokeStyle = "#f2a93b"; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(0, -24); ctx.lineTo(18, -18); ctx.lineTo(18, -6 + Math.sin(this.t * 3) * 2); ctx.stroke();
-      } else if (key === "skills") {
-        ctx.fillStyle = "#142038"; ctx.strokeStyle = "#3ab395"; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.roundRect(-24, -40, 48, 46, 7); ctx.fill(); ctx.stroke();
-        for (let row = 0; row < 3; row++) {
-          ctx.fillStyle = "#1e2e50"; ctx.fillRect(-18, -32 + row * 13, 36, 9);
-          const c = (Math.floor(this.t * 3 + row) % 2 === 0) ? "#3ab395" : "#f2a93b";
-          ctx.save(); ctx.shadowColor = c; ctx.shadowBlur = 5; ctx.fillStyle = c;
-          ctx.beginPath(); ctx.arc(-12, -27.5 + row * 13, 2.3, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-          ctx.fillStyle = "#8cf0d2"; ctx.fillRect(-4, -29 + row * 13, 18, 3);
-        }
-      } else if (key === "achievements") {
-        ctx.strokeStyle = "#f0c850"; ctx.lineWidth = 3.2;
-        ctx.beginPath(); ctx.arc(-16, -28, 7, Math.PI * 0.5, Math.PI * 1.5); ctx.stroke();
-        ctx.beginPath(); ctx.arc(16, -28, 7, -Math.PI * 0.5, Math.PI * 0.5); ctx.stroke();
-        ctx.fillStyle = "#946c18"; ctx.strokeStyle = "#141e3b"; ctx.lineWidth = 2;
-        ctx.fillRect(-16, -4, 32, 10); ctx.strokeRect(-16, -4, 32, 10);
-        ctx.fillRect(-4, -16, 8, 12); ctx.strokeRect(-4, -16, 8, 12);
-        const tg = ctx.createLinearGradient(-16, -42, 16, -14);
-        tg.addColorStop(0, "#fff0a8"); tg.addColorStop(0.5, "#f0c850"); tg.addColorStop(1, "#b8871c");
-        ctx.fillStyle = tg; ctx.beginPath();
-        ctx.moveTo(-16, -42); ctx.lineTo(16, -42); ctx.quadraticCurveTo(14, -14, 0, -14); ctx.quadraticCurveTo(-14, -14, -16, -42);
-        ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = "#fff8d6"; ctx.font = '700 11px sans-serif'; ctx.textAlign = "center";
-        ctx.fillText("✦", -20 + Math.sin(this.t * 3) * 3, -50); ctx.fillText("✦", 20, -48 + Math.cos(this.t * 3) * 3);
       } else {
         ctx.rotate(0.05);
         ctx.fillStyle = "#fffaf0"; ctx.strokeStyle = "#141e3b"; ctx.lineWidth = 2;
@@ -1973,7 +2151,7 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
 
     drawFloorLighting(ctx, sky) {
       ctx.save();
-      if (sky.night > 0.35) { ctx.fillStyle = `rgba(18,24,42,${(sky.night * 0.42).toFixed(2)})`; ctx.fillRect(INNER.x - 10, 586, INNER.w + 20, 114); }
+      if (sky.night > 0.35) { ctx.fillStyle = `rgba(18,24,42,${(sky.night * 0.42).toFixed(2)})`; ctx.fillRect(INNER.x - 10, 586, INNER.w + 20, 126 + this.floorExtension); }
       ctx.fillStyle = "rgba(18,16,14,0.32)"; ctx.beginPath(); ctx.roundRect(592, 598, 200, 46, 6); ctx.fill();
       const rg = ctx.createLinearGradient(0, 594, 0, 640); rg.addColorStop(0, sky.night > 0.5 ? "#8b453d" : "#cc5f4e"); rg.addColorStop(1, sky.night > 0.5 ? "#5a2a24" : "#9c3e32");
       ctx.fillStyle = rg; ctx.strokeStyle = "#141e3b"; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.roundRect(590, 594, 198, 46, 6); ctx.fill(); ctx.stroke();
@@ -2083,12 +2261,14 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
       const railG = ctx.createLinearGradient(0, 140, 0, 148); railG.addColorStop(0, "#8f6b32"); railG.addColorStop(0.35, "#fae4a8"); railG.addColorStop(1, "#7c5a26");
       ctx.fillStyle = railG; ctx.strokeStyle = "#141e3b"; ctx.lineWidth = 1.9; ctx.beginPath(); ctx.roundRect(160, 140, 1080, 8, 4); ctx.fill(); ctx.stroke();
       STRAP_SPECS.forEach((spec, i) => {
-        const phys = this.straps[i]; ctx.save(); ctx.translate(spec.x, 144); ctx.rotate(phys.angle);
+        const phys = this.straps[i]; ctx.save(); ctx.translate(spec.x, RING_PIVOT_Y); ctx.rotate(this.reduceMotion ? 0 : phys.angle);
         ctx.fillStyle = "#1b284d"; ctx.strokeStyle = "#141e3b"; ctx.lineWidth = 1.7; ctx.beginPath(); ctx.roundRect(-5, -5, 10, 12, 3); ctx.fill(); ctx.stroke();
         const sLen = spec.len * 0.56; ctx.fillStyle = "#2950c8"; ctx.beginPath(); ctx.roundRect(-3.5, 6, 7, sLen, 2); ctx.fill(); ctx.stroke();
         ctx.fillStyle = "#e8bc66"; ctx.beginPath(); ctx.arc(0, sLen * 0.55 + 6, 1.8, 0, Math.PI * 2); ctx.fill();
         const ry = sLen + 20; ctx.lineWidth = 7.5; ctx.strokeStyle = "#141e3b"; ctx.beginPath(); ctx.arc(0, ry, 14, 0, Math.PI * 2); ctx.stroke();
-        ctx.lineWidth = 3.8; ctx.strokeStyle = this.dragRingIdx === i ? "#fff6dc" : spec.color; ctx.beginPath(); ctx.arc(0, ry, 14, 0, Math.PI * 2); ctx.stroke();
+        const highlighted = this.dragRingIdx === i || this.hoverZone?.ringIndex === i ||
+          (this.ringFeedback?.index === i && this.ringFeedback.remaining > (this.reduceMotion ? 0 : RING_SETTLE_TIME - 0.22));
+        ctx.lineWidth = 3.8; ctx.strokeStyle = highlighted ? "#fff6dc" : spec.color; ctx.beginPath(); ctx.arc(0, ry, 14, 0, Math.PI * 2); ctx.stroke();
         ctx.lineWidth = 1.4; ctx.strokeStyle = spec.hi; ctx.beginPath(); ctx.arc(0, ry, 14, Math.PI * 1.15, Math.PI * 1.6); ctx.stroke(); ctx.restore();
       });
       ctx.save(); ctx.translate(454, 144); ctx.rotate(Math.sin(this.t * 1.4) * 0.08 + (this.craneSpinTimer > 0 ? Math.sin(this.craneSpinTimer * 12) * 0.16 : 0));
@@ -2133,34 +2313,74 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
       });
     }
 
-    drawTopBadge(ctx) {
-      ctx.save(); const cy = 20, hover = this.hoverZone?.id === "play_badge";
-      ctx.fillStyle = !this.isPlaying ? "#ffe0a8" : hover ? "#fff3cf" : "#fffaf0"; ctx.strokeStyle = "#141e3b"; ctx.lineWidth = 2.1;
-      ctx.beginPath(); ctx.roundRect(566, cy - 12, 268, 24, 999); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = this.isPlaying ? "#2950c8" : "#eb644f"; ctx.beginPath(); ctx.arc(584, cy, 7.5, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#fff6dc";
-      if (this.isPlaying) { ctx.fillRect(581.2, cy - 3.5, 2.2, 7); ctx.fillRect(584.8, cy - 3.5, 2.2, 7); }
-      else { ctx.beginPath(); ctx.moveTo(582, cy - 4); ctx.lineTo(588.2, cy); ctx.lineTo(582, cy + 4); ctx.closePath(); ctx.fill(); }
-      ctx.fillStyle = "#141e3b"; ctx.font = `700 10.5px ${this.fonts.mono}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(this.isPlaying ? "LINE 01 · MAYANK EXPRESS" : "PAUSED · CLICK TO PLAY", 708, cy + 0.5); ctx.restore();
-    }
+    drawTopControls(ctx) {
+      const { x, y, width, height, playWidth, scale } = this.getTopControls();
+      const cy = height / 2;
+      const playX = playWidth / 2;
+      const directoryHover = this.hoverZone?.id === "plaque";
+      const playHover = this.hoverZone?.id === "play_badge";
 
-    drawBuilderPlaque(ctx) {
-      const hover = this.hoverZone?.id === "plaque";
-      ctx.save(); ctx.fillStyle = "rgba(8,14,34,0.65)"; ctx.beginPath(); ctx.roundRect(548, 697, 308, 30, 999); ctx.fill();
-      const pg = ctx.createLinearGradient(0, 694, 0, 724); pg.addColorStop(0, hover ? "#fff0c4" : "#fffaf0"); pg.addColorStop(1, hover ? "#f5d792" : "#ece2c8");
-      ctx.fillStyle = pg; ctx.strokeStyle = "#141e3b"; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.roundRect(546, 694, 308, 30, 999); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = "#141e3b"; ctx.font = `700 13.5px ${this.fonts.display}`; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText("MAYANK SHARMA", 568, 709.5);
-      ctx.fillStyle = "#2950c8"; ctx.beginPath(); ctx.roundRect(708, 700, 48, 18, 999); ctx.fill();
-      ctx.fillStyle = "#fff6dc"; ctx.font = `700 10px ${this.fonts.mono}`; ctx.textAlign = "center"; ctx.fillText("2026", 732, 709.5);
-      ctx.fillStyle = "#289278"; ctx.font = `700 9.5px ${this.fonts.mono}`; ctx.textAlign = "right"; ctx.fillText("CARS ▾", 838, 709.5); ctx.restore();
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      const fill = ctx.createLinearGradient(0, 0, 0, height);
+      fill.addColorStop(0, directoryHover ? "#fff0c4" : "#fffaf0");
+      fill.addColorStop(1, directoryHover ? "#f5d792" : "#ece2c8");
+      ctx.fillStyle = fill;
+      ctx.strokeStyle = "#141e3b";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(0, 0, width, height, height / 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = playHover ? "#182d74" : this.isPlaying ? "#2950c8" : "#9c3829";
+      ctx.beginPath();
+      ctx.arc(playX, cy, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff6dc";
+      if (this.isPlaying) {
+        ctx.fillRect(playX - 4.5, cy - 5, 3, 10);
+        ctx.fillRect(playX + 1.5, cy - 5, 3, 10);
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(playX - 3.5, cy - 5.5);
+        ctx.lineTo(playX + 5.5, cy);
+        ctx.lineTo(playX - 3.5, cy + 5.5);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left";
+      ctx.font = `700 20px ${this.fonts.display}`;
+      ctx.fillStyle = "#141e3b";
+      ctx.fillText("MAYANK SHARMA", playWidth + 10, cy);
+
+      const yearX = width - 174;
+      ctx.fillStyle = "#2950c8";
+      ctx.beginPath();
+      ctx.roundRect(yearX, cy - 12, 72, 24, 12);
+      ctx.fill();
+      ctx.fillStyle = "#fff6dc";
+      ctx.font = `700 14px ${this.fonts.mono}`;
+      ctx.textAlign = "center";
+      ctx.fillText("2026", yearX + 36, cy);
+
+      ctx.fillStyle = "#176653";
+      ctx.font = `700 15px ${this.fonts.mono}`;
+      ctx.textAlign = "right";
+      ctx.fillText("CARS ▾", width - 18, cy);
+      ctx.restore();
     }
 
     drawFullscreenRivet(ctx) {
-      const cx = 1356, cy = 710, hover = this.hoverZone?.id === "fullscreen";
-      ctx.save(); const rg = ctx.createRadialGradient(cx - 3, cy - 3, 2, cx, cy, 13);
+      const { x: cx, y, radius } = FULLSCREEN_CONTROL;
+      const cy = y + this.floorExtension;
+      const hover = this.hoverZone?.id === "fullscreen";
+      ctx.save(); const rg = ctx.createRadialGradient(cx - 3, cy - 3, 2, cx, cy, radius);
       rg.addColorStop(0, hover ? "#ffe9a8" : "#f7dc96"); rg.addColorStop(1, "#b4822e");
-      ctx.fillStyle = rg; ctx.strokeStyle = "#141e3b"; ctx.lineWidth = 1.9; ctx.beginPath(); ctx.arc(cx, cy, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = rg; ctx.strokeStyle = "#141e3b"; ctx.lineWidth = 1.9; ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.strokeStyle = "#141e3b"; ctx.lineWidth = 1.8; ctx.beginPath();
       ctx.moveTo(cx - 5, cy - 2); ctx.lineTo(cx - 5, cy - 5); ctx.lineTo(cx - 2, cy - 5); ctx.moveTo(cx + 2, cy - 5); ctx.lineTo(cx + 5, cy - 5); ctx.lineTo(cx + 5, cy - 2);
       ctx.moveTo(cx - 5, cy + 2); ctx.lineTo(cx - 5, cy + 5); ctx.lineTo(cx - 2, cy + 5); ctx.moveTo(cx + 2, cy + 5); ctx.lineTo(cx + 5, cy + 5); ctx.lineTo(cx + 5, cy + 2);
@@ -2174,7 +2394,7 @@ import { STATIONS, TERMINAL_SCRIPTS, PHONE_TOASTS, BOT_LABELS } from "./stations
       ctx.fillStyle = this.ink.boilEnabled ? "#eb644f" : "#f2a93b"; ctx.strokeStyle = "#141e3b"; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.roundRect(-32, -23, 60, 42, 11); ctx.fill(); ctx.stroke();
       ctx.fillStyle = "#141e3b"; ctx.font = `700 20px ${this.fonts.mono}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("</>", -2, -1); ctx.restore();
-      ctx.save(); ctx.translate(58, 644); ctx.rotate(this.t * 0.25); ctx.scale(pulse, pulse);
+      ctx.save(); ctx.translate(NEXT_CAR_CONTROL.x, NEXT_CAR_CONTROL.y + this.floorExtension); ctx.rotate(this.t * 0.25); ctx.scale(pulse, pulse);
       ctx.beginPath();
       for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, rad = i % 2 === 0 ? 25 : 11; if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad); else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad); }
       ctx.closePath(); ctx.fillStyle = "#3ab395"; ctx.fill(); ctx.strokeStyle = "#141e3b"; ctx.lineWidth = 2.6; ctx.lineJoin = "round"; ctx.stroke();

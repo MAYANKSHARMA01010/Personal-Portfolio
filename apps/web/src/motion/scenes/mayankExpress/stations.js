@@ -10,7 +10,6 @@ export const EXPRESS_PORTFOLIO_CONFIG = {
   openInNewTab: false,
   stationPaths: {
     "01": "/home",
-    "02": "/about",
     "03": "/universe/projects",
     "04": "/universe/experience",
     "05": "/universe/education",
@@ -20,39 +19,24 @@ export const EXPRESS_PORTFOLIO_CONFIG = {
   },
 };
 
-// All 8 main website sections ordered to match the portfolio nav (Landing -> About -> Projects -> Experience -> Education -> Skills -> Achievements -> Contact)
+// Stable station IDs preserve existing stop links. Display numbers follow the current route order.
 export const STATIONS = [
-  { id: "01", key: "landing", short: "HOME", name: "LANDING", cta: "ENTER SITE ↗", sticky: "MS", leftPill: "DEV · AI",
-    sub: "Software dev & AI student", boardMeta: "42 builds · 38 tools · 2 roles · Open Source",
+  { id: "01", key: "landing", name: "INTRO", tooltip: "Meet Mayank", cta: "OPEN HOME ↗", primaryLabel: "Home", secondary: { label: "About & résumé", path: "/about" }, sticky: "MS", leftPill: "DEV · AI",
+    sub: "Software developer & AI student", boardMeta: "Developer · AI student · Open source",
     stat: ["MS", "2026"], tickerL: "SOFTWARE DEVELOPER · AI ENGINEERING", tickerR: "WEB · MOBILE · DEVTOOLS · OPEN SOURCE",
     terminal: ["> whoami", "  mayank.dev", "> focus", "  web + AI"],
     biome: "solar", weather: "clear", accent: "#f2a93b",
-    words: ["MAYANK SHARMA", "PORTFOLIO 2026", "FULL STACK", "AI STUDENT"],
+    words: ["MAYANK SHARMA", "FULL STACK", "AI STUDENT", "OPEN SOURCE"],
     seat: ["#56aab5", "#3f919e", "#265f75", "#184152"], deck: ["#1c4a5c", "#4da6ab", "#347f8d", "#143746"], stripe: ["#3b66e0", "#1e3a94"],
-    desc: "Welcome aboard Mayank Sharma’s portfolio — software developer and Artificial Intelligence student building web, mobile, devtool, and applied AI projects.",
+    desc: "Mayank Sharma is a freelance software developer at KraftlyWebStudio and a B.Tech AI student at Newton School of Technology, Rishihood University.",
     highlights: [
-      "Full-stack web & mobile apps, developer utilities, and applied AI",
-      "42 documented project records with live demos and source links",
-      "Active open-source contributor (JupyterLab, Meshery, Layer5)"
+      "Builds web and mobile apps, developer tools, and applied AI projects",
+      "Contributes to open source, including JupyterLab, Meshery, and Layer5",
+      "Full biography and downloadable résumé on the About page"
     ],
-    stats: ["42 Projects", "38 Tools", "2 Roles", "CGPA 8.0"],
-    tags: ["Mayank Sharma", "Full Stack", "AI Student", "Open Source"] },
-  { id: "02", key: "about", short: "BIO", name: "ABOUT", cta: "OPEN ABOUT ↗", sticky: "IO", leftPill: "BIO · CV",
-    sub: "KraftlyWebStudio · AI · OSS", boardMeta: "Freelance Dev @ KraftlyWebStudio · AI Student",
-    stat: ["AI", "OSS"], tickerL: "KRAFTLYWEBSTUDIO · RISHIHOOD UNIV", tickerR: "JUPYTERLAB · MESHERY · RÉSUMÉ",
-    terminal: ["> from", "  Haldwani", "> uni", "  Rishihood"],
-    biome: "market", weather: "clear", accent: "#eb644f",
-    words: ["ABOUT ME", "KRAFTLYWEB", "OPEN SOURCE", "BUILDER"],
-    seat: ["#eb8e7e", "#d66858", "#9c4034", "#6e2920"], deck: ["#782c24", "#e37e6d", "#bd5243", "#612119"], stripe: ["#eb644f", "#a83828"],
-    desc: "Freelance software developer at KraftlyWebStudio and B.Tech AI student at Newton School of Technology, Rishihood University. Downloadable résumé & full background on the site.",
-    highlights: [
-      "Freelance developer delivering client integrations & automated deploys",
-      "Bridges product engineering, developer tooling, ML, and open source",
-      "Includes full biography, portrait, and downloadable résumé PDF"
-    ],
-    stats: ["KraftlyWeb", "B.Tech AI", "Open Source", "Résumé PDF"],
-    tags: ["Bio", "KraftlyWebStudio", "Rishihood", "Résumé"] },
-  { id: "03", key: "projects", short: "WORK", name: "PROJECTS", cta: "PROJECTS ↗", sticky: "42", leftPill: "42 BUILDS",
+    stats: ["42 Projects", "B.Tech AI", "Open Source", "Résumé PDF"],
+    tags: ["Full Stack", "Applied AI"] },
+  { id: "03", key: "projects", name: "PROJECTS", tooltip: "Browse projects, demos, and source code", cta: "PROJECTS ↗", sticky: "42", leftPill: "42 BUILDS",
     sub: "42 shipped builds · 8 featured", boardMeta: "42 records · 8 featured · Demos & Source",
     stat: ["42", "BUILDS"], tickerL: "GRID ACCORD · AQUASCOPE · SHOPSMART · DEVDESK", tickerR: "CAMPUS CONNECT · AUTOSHORTS · SYSGUARD",
     terminal: ["> total", "  42 repos", "> featured", "  8 live ✓"],
@@ -67,67 +51,39 @@ export const STATIONS = [
     ],
     stats: ["42 Total", "8 Featured", "Live Demos", "GitHub Links"],
     tags: ["42 Builds", "Live Demos", "Source Code", "Case Studies"] },
-  { id: "04", key: "experience", short: "EXP", name: "EXPERIENCE", cta: "EXPERIENCE ↗", sticky: "XP", leftPill: "2 ROLES",
-    sub: "Freelance & internship", boardMeta: "KraftlyWebStudio · Plugseal · Remote",
-    stat: ["2", "ROLES"], tickerL: "KRAFTLYWEBSTUDIO (DEC 2025–PRESENT)", tickerR: "PLUGSEAL INNOVATION (APR–JUL 2025)",
+  { id: "04", key: "experience", name: "CAREER", tooltip: "Freelance work, internship, and achievements", cta: "EXPERIENCE ↗",
+    primaryLabel: "Experience", secondary: { label: "Achievements", path: EXPRESS_PORTFOLIO_CONFIG.stationPaths["07"] }, sticky: "XP", leftPill: "2 ROLES",
+    sub: "Experience, awards & open source", boardMeta: "Client work · Awards · Open source",
+    stat: ["2", "ROLES"], tickerL: "KRAFTLYWEBSTUDIO (DEC 2025–PRESENT)", tickerR: "WORLDQUANT GOLD · LFX · JUPYTERLAB",
     terminal: ["> now", "  Kraftly", "> prev", "  Plugseal"],
     biome: "skyline", weather: "rain", accent: "#5b82f6",
-    words: ["EXPERIENCE", "KRAFTLYWEB", "PLUGSEAL", "SHIPPED PROD"],
+    words: ["CAREER", "KRAFTLYWEB", "WORLDQUANT GOLD", "OPEN SOURCE"],
     seat: ["#6d88cf", "#4a66b3", "#2b4280", "#1b2b59"], deck: ["#1e3263", "#5a79c9", "#3c58a3", "#152347"], stripe: ["#4c74e6", "#233c8c"],
-    desc: "Production engineering across client freelance builds and software internship work — integrating CMS, CRM, shipping APIs, automated CI/CD, and API debugging.",
+    desc: "Freelance software development and internship experience, alongside competitive research, mentorship, and open-source contributions.",
     highlights: [
       "KraftlyWebStudio (Dec 2025–Present): end-to-end client web apps & automation",
       "Plugseal Innovation Services (Apr–Jul 2025): React, REST APIs & DB flows",
-      "Integrated Zoho, Strapi CMS, and Shiprocket; tested with Postman"
+      "WorldQuant Challenge Gold, Linux Foundation LFX mentorship, and JupyterLab contributions"
     ],
-    stats: ["2 Roles", "Remote", "Zoho/Strapi", "Shiprocket"],
-    tags: ["KraftlyWebStudio", "Plugseal", "REST APIs", "CMS & Shipping"] },
-  { id: "05", key: "education", short: "EDU", name: "EDUCATION", cta: "EDUCATION ↗", sticky: "AI", leftPill: "2024–2028",
-    sub: "B.Tech AI · CGPA 8.0/10", boardMeta: "Newton School of Technology · Rishihood · 8.0",
-    stat: ["8.0", "CGPA"], tickerL: "NEWTON SCHOOL · RISHIHOOD UNIV (2024–28)", tickerR: "BLM ACADEMY HALDWANI · CLASS X & XII",
+    stats: ["2 Roles", "WorldQuant Gold", "LFX Mentee", "JupyterLab PR"],
+    tags: ["Client Work", "Open Source"] },
+  { id: "05", key: "education", name: "LEARNING", tooltip: "Education and technical skills", cta: "EDUCATION ↗",
+    primaryLabel: "Education", secondary: { label: "Skills", path: EXPRESS_PORTFOLIO_CONFIG.stationPaths["06"] }, sticky: "AI", leftPill: "2024–2028",
+    sub: "B.Tech AI · CGPA 8.0/10", boardMeta: "B.Tech AI · CGPA 8.0/10 · 38 tools",
+    stat: ["8.0", "CGPA"], tickerL: "NEWTON SCHOOL · RISHIHOOD UNIV (2024–28)", tickerR: "TYPESCRIPT · REACT · FASTAPI · PYTORCH",
     terminal: ["> deg", "  B.Tech AI", "> cgpa", "  8.0 / 10"],
     biome: "campus", weather: "clear", accent: "#58b368",
-    words: ["B.TECH AI", "RISHIHOOD", "CGPA 8.0/10", "BLM ACADEMY"],
+    words: ["B.TECH AI", "RISHIHOOD", "TECH STACK", "PYTORCH · SQL"],
     seat: ["#7bc286", "#58a365", "#356e41", "#204728"], deck: ["#24522e", "#6db878", "#488f53", "#1c3d23"], stripe: ["#4ba65c", "#2a6936"],
-    desc: "B.Tech in Artificial Intelligence at Newton School of Technology, Rishihood University (2024–2028, CGPA 8.0/10). Senior Secondary & Secondary schooling at BLM Academy, Haldwani.",
+    desc: "B.Tech in Artificial Intelligence at Newton School of Technology, Rishihood University, with hands-on skills in web, mobile, backend, and applied AI.",
     highlights: [
       "B.Tech in Artificial Intelligence · Rishihood University (2024–2028)",
-      "Current cumulative grade: CGPA 8.0 / 10",
+      "38 tools and frameworks, including React, FastAPI, PostgreSQL, and PyTorch",
       "BLM Academy, Haldwani: Class XII (2022–23) & Class X (2020–21)"
     ],
-    stats: ["CGPA 8.0", "2024–2028", "B.Tech AI", "BLM Academy"],
-    tags: ["2024–2028", "Newton School", "Rishihood", "BLM Academy"] },
-  { id: "06", key: "skills", short: "TECH", name: "SKILLS", cta: "SKILLS ↗", sticky: "38", leftPill: "38 SKILLS",
-    sub: "38 tools & frameworks", boardMeta: "Web · Mobile · APIs · DevOps · Applied AI",
-    stat: ["38", "TOOLS"], tickerL: "TS · REACT · NEXT · NODE · FASTAPI · PRISMA", tickerR: "POSTGRES · REDIS · DOCKER · PYTORCH · SKLEARN",
-    terminal: ["> count", "  38 tools", "> ml/api", "  PyTorch+"],
-    biome: "circuit", weather: "clear", accent: "#3ab395",
-    words: ["TECH STACK", "TYPESCRIPT", "NEXT · NODE", "PYTORCH · SQL"],
-    seat: ["#5cbda6", "#3da18b", "#246e5e", "#164a3f"], deck: ["#1b5247", "#4cb89f", "#2f8c77", "#143d34"], stripe: ["#2fa388", "#1a6857"],
-    desc: "38 core skills spanning frontend, mobile, backend APIs, relational/NoSQL databases, CMS & logistics integrations, CI/CD testing, and machine learning.",
-    highlights: [
-      "Frontend & Mobile: HTML/CSS, JS/TS, React, Next.js, Tailwind, React Native, Expo",
-      "Backend & Data: Node, Express, FastAPI, Prisma, Postgres, MongoDB, MySQL, Redis",
-      "DevOps & AI: Docker, GitHub Actions, Playwright, Postman, NumPy, Pandas, PyTorch"
-    ],
-    stats: ["38 Skills", "Web/Mobile", "APIs & DBs", "AI & CI/CD"],
-    tags: ["TypeScript", "React / Next.js", "Python / FastAPI", "Docker & AI"] },
-  { id: "07", key: "achievements", short: "WINS", name: "ACHIEVEMENTS", cta: "AWARDS ↗", sticky: "★", leftPill: "GOLD · LFX",
-    sub: "Gold · LFX · 100 days", boardMeta: "WorldQuant Gold · LFX · JupyterLab PR #20603",
-    stat: ["100d", "STREAK"], tickerL: "WORLDQUANT CHALLENGE GOLD · BRAIN RC", tickerR: "LINUX FOUNDATION LFX · JUPYTERLAB · MESHERY",
-    terminal: ["> wq", "  Gold RC", "> oss", "  LFX+JLab"],
-    biome: "alpine", weather: "snow", accent: "#f0c850",
-    words: ["WORLDQUANT", "GOLD · LFX", "JUPYTERLAB", "LEETCODE 100"],
-    seat: ["#827858", "#6b6142", "#4a422b", "#2e2919"], deck: ["#38311d", "#b59a4a", "#87702e", "#2b2515"], stripe: ["#f0c850", "#9e7716"],
-    desc: "Competitive research, mentorship, problem-solving streaks, and merged open-source contributions across developer tooling and cloud-native ecosystems.",
-    highlights: [
-      "WorldQuant Challenge Gold (Oct 2026) & BRAIN Research Consultant",
-      "Linux Foundation LFX Mentorship mentee with Magma Core",
-      "CodeChef 50-day Gold & Silver badges; LeetCode 100 Days Badge; JupyterLab PR #20603"
-    ],
-    stats: ["WQ Gold", "LFX Mentee", "LC 100d", "JLab PR"],
-    tags: ["WorldQuant Gold", "LFX Mentee", "CodeChef & LC", "Open Source"] },
-  { id: "08", key: "contact", short: "MAIL", name: "CONTACT", cta: "CONTACT ↗", sticky: "@", leftPill: "LET'S TALK",
+    stats: ["CGPA 8.0", "2024–2028", "B.Tech AI", "38 Skills"],
+    tags: ["Web & Mobile", "APIs & Data", "Applied AI"] },
+  { id: "08", key: "contact", name: "CONTACT", tooltip: "Get in touch", cta: "CONTACT ↗", sticky: "@", leftPill: "LET'S TALK",
     sub: "Let’s build together", boardMeta: "sharmamayank01010@gmail.com · +91 96393 98740",
     stat: ["HI!", "REPLY"], tickerL: "SHARMAMAYANK01010@GMAIL.COM", tickerR: "+91 96393 98740 · GH & LINKEDIN",
     terminal: ["> mail", "  gmail.com", "> call", "  96393.."],
@@ -142,7 +98,11 @@ export const STATIONS = [
     ],
     stats: ["Email", "Phone", "GitHub", "LinkedIn"],
     tags: ["Email", "Phone", "GitHub", "LinkedIn"] },
-];
+].map((station, index) => ({ ...station, number: String(index + 1).padStart(2, "0") }));
+
+export const LEGACY_STOP_IDS = ["01", "01", "03", "04", "05", "05", "04", "08"];
+
+export const STATION_COUNT_LABEL = String(STATIONS.length).padStart(2, "0");
 
 export const TERMINAL_SCRIPTS = [
   ["> pnpm dev", "  ready 412ms", "> pytest -q", "  42 passed ✓"],

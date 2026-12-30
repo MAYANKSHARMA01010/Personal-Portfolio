@@ -3,6 +3,8 @@ export { TrainAudio } from "./trainAudio";
 export { MayankExpressScene } from "./mayankExpressScene";
 export {
   STATIONS,
+  STATION_COUNT_LABEL,
+  LEGACY_STOP_IDS,
   TERMINAL_SCRIPTS,
   PHONE_TOASTS,
   BOT_LABELS,
